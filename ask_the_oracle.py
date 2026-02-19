@@ -1,7 +1,5 @@
 from __future__ import annotations
-
-import os
-from typing import Callable, Optional
+from typing import Optional
 
 from groq import Groq
 

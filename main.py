@@ -1,8 +1,4 @@
-
-# This is a sample Python script.
-
-# Press ⌃F5 to execute it or replace it with your code.
-# Press Double ⇧ to search everywhere for classes, files, tool windows, actions, and settings.
+from ask_the_oracle import Oracle
 from dataclasses import dataclass
 
 @dataclass(frozen=False) # yes yes Disney frozen if you're reading this stop reading
@@ -25,12 +21,10 @@ def print_hi(name):
 
 # Press the green button in the gutter to run the script.
 if __name__ == '__main__':
-    print_hi('PyCharm')
+    print_hi('world')
 
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
 
-from ask_the_oracle import Oracle
 
 oracle = Oracle()
-answer = oracle.ask("Will my experiment work?")
+answer = oracle.ask("Hello who are you")
 print(answer)
