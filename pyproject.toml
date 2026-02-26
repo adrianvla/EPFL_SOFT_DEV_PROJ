@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.14"
 dependencies = [
+    "arcade>=3.3.3",
     "groq>=1.0.0",
 ]
 
@@ -12,3 +13,6 @@ dev = [
     "ruff>=0.15.1",
     "ty>=0.0.17",
 ]
+
+[tool.ruff.lint]
+select = ["ANN"]

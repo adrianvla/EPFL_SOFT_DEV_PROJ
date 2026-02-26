@@ -1,30 +1,14 @@
-from ask_the_oracle import Oracle
-from dataclasses import dataclass
+import arcade
 
-@dataclass(frozen=False) # yes yes Disney frozen if you're reading this stop reading
-class Point:
-    x: int
-    y: int
+from src.include.constants import *
+from src.window.gameview import GameView
 
+def main() -> None:
+    # Create the (unique) Window, setup our GameView, and launch
+    window = arcade.Window(MAX_WINDOW_WIDTH, MAX_WINDOW_HEIGHT, WINDOW_TITLE)
+    game_view = GameView()
+    window.show_view(game_view)
+    arcade.run()
 
-
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press F9 to toggle the breakpoint.
-    p = Point(1, 2)
-    print(p.x)
-
-    q = p # reference
-    p.x = 3
-    print(q.x)
-
-
-# Press the green button in the gutter to run the script.
-if __name__ == '__main__':
-    print_hi('world')
-
-
-
-oracle = Oracle()
-answer = oracle.ask("Hello who are you")
-print(answer)
+if __name__ == "__main__":
+    main()

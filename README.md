@@ -1,2 +1,1 @@
-# thing
-oiiai o iii a i 
+[//]: # (this file is graded, and this line is a comment -> we won't see it in the rendered markdown)
