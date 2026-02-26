@@ -21,10 +21,11 @@ class GameView(arcade.View):
     world_height: Final[int]
 
     entities: List[Entity] = []
-    player: Entity | None
-    camera: Final[arcade.camera.Camera2D]
+    player: Entity
+    crystals: arcade.SpriteList = None
+    camera: Final[arcade.camera.Camera2D] # we don't set it here cuz it's Final, we'll set it once in init
 
-    def __init__(self, entities: List[Entity]) -> None:
+    def __init__(self, entities: List[Entity], player: Entity, crystals: arcade.SpriteList) -> None:
         # Magical incantion: initialize the Arcade view
         super().__init__()
 
@@ -39,14 +40,15 @@ class GameView(arcade.View):
         self.entities = entities
 
         # find the player entity
-        self.player = next((e for e in entities if e.name == "Player"), None) # we find the player in the list of entities
+        assert player is not None, "Player must be provided"
+        self.player = player
         self.camera = arcade.camera.Camera2D()
+
+        # Store crystal sprite list directly for collision detection
+        self.crystals = crystals
 
     def on_show_view(self) -> None:
         """Called automatically by 'window.show_view(game_view)' in main.py."""
-        # When we show the view, adjust the window's size to our world size.
-        # If the world size is smaller than the maximum window size, we should
-        # limit the size of the window.
         self.window.width = min(MAX_WINDOW_WIDTH, self.world_width)
         self.window.height = min(MAX_WINDOW_HEIGHT, self.world_height)
 
@@ -56,6 +58,7 @@ class GameView(arcade.View):
         with self.camera.activate():
             for entity in self.entities:
                 entity.render()
+
     def on_update(self, delta_time: float) -> None:
         """Called once per frame, before drawing.
 
@@ -64,27 +67,21 @@ class GameView(arcade.View):
         for entity in self.entities:
             entity.update(delta_time)
 
-        if self.player is None:
-            return
-        pos = getattr(self.player, 'pos', None)
+        pos = self.player.get_component('pos')
         if pos is None:
             return
         self.camera.position = (pos.x, pos.y)
 
         # Crystal collision detection
-        player_sprite_comp = getattr(self.player, 'sprite', None)
-        crystals_entity = next((e for e in self.entities if e.name == "Crystals"), None)
-        if player_sprite_comp is not None and crystals_entity is not None:
-            crystals_list = getattr(crystals_entity, 'spriteList', None)
-            if crystals_list is not None:
-                hit_list = arcade.check_for_collision_with_list(player_sprite_comp.sprite, crystals_list.spriteList)
-                for crystal in hit_list:
-                    crystal.remove_from_sprite_lists()
+        player_sprite_comp = self.player.get_component('sprite')
+        if player_sprite_comp is not None and len(self.crystals) > 0:
+            hit_list = arcade.check_for_collision_with_list(player_sprite_comp.sprite, self.crystals)
+            for crystal in hit_list:
+                crystal.remove_from_sprite_lists()
+
     def on_key_press(self, symbol: int, modifiers: int) -> None:
         """Called when the user presses a key on the keyboard."""
-        if self.player is None:
-            return
-        movement = getattr(self.player, 'movement', None) # we find the movement component of the player
+        movement = self.player.get_component('movement') # we find the movement component of the player
         if movement is None:
             return
         match symbol:
@@ -99,9 +96,7 @@ class GameView(arcade.View):
 
     def on_key_release(self, symbol: int, modifiers: int) -> None:
         """Called when the user releases a key on the keyboard."""
-        if self.player is None:
-            return
-        movement = getattr(self.player, 'movement', None)
+        movement = self.player.get_component('movement')
         if movement is None:
             return
         match symbol:

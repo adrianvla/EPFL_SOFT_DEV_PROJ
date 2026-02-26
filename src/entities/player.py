@@ -15,7 +15,7 @@ class MovementComponent(Component):
         self.change_y = 0.0
 
     def update(self, dt: float) -> None:
-        pos = getattr(self.entity, 'pos', None)
+        pos = self.entity.get_component('pos')
         if pos is None:
             return
         pos.x += self.change_x

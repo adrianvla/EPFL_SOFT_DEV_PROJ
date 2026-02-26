@@ -30,12 +30,16 @@ class Entity:
         if comp.update != Component.update:
             self.updateSubscribers.append(comp)
 
+    def get_component(self, name: str) -> Component | None:
+        """Return the component with the given name, or None if not found."""
+        return getattr(self, name, None)
+
     def update(self, dt: float):
         for component in self.updateSubscribers:
             component.update(dt)
 
     def render(self):
-        pos = getattr(self, 'pos', None)
+        pos = self.get_component('pos')
         x = pos.x if pos else 0
         y = pos.y if pos else 0
         for component in self.renderSubscribers:
