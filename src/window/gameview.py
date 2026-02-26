@@ -1,7 +1,14 @@
-from typing import Final
+from typing import *
 import arcade
 
+from ..ECS.entity import Entity
 from ..include.constants import *
+from ..graphics.textures import *
+
+
+def grid_to_pixels(i: int) -> int:
+    return i * TILE_SIZE + (TILE_SIZE // 2)
+
 
 class GameView(arcade.View):
     """Main in-game view."""
@@ -9,7 +16,9 @@ class GameView(arcade.View):
     world_width: Final[int]
     world_height: Final[int]
 
-    def __init__(self) -> None:
+    entities: List[Entity] = []
+
+    def __init__(self, entities: List[Entity]) -> None:
         # Magical incantion: initialize the Arcade view
         super().__init__()
 
@@ -19,6 +28,9 @@ class GameView(arcade.View):
         # Setup our game
         self.world_width = 40 * TILE_SIZE
         self.world_height = 20 * TILE_SIZE
+
+        # init entities
+        self.entities = entities
 
     def on_show_view(self) -> None:
         """Called automatically by 'window.show_view(game_view)' in main.py."""
@@ -31,3 +43,5 @@ class GameView(arcade.View):
     def on_draw(self) -> None:
         """Render the screen."""
         self.clear() # always start with self.clear()
+        for entity in self.entities:
+            entity.render()
