@@ -7,12 +7,15 @@ class Entity:
     updateSubscribers: list[Component] = []
     def __init__(self, name:str, components: list[Component]) -> None:
         self.components = []
+        self.renderSubscribers = []
+        self.updateSubscribers = []
         self.name = name
         for comp in components:
             self.add_component(comp)
 
     def add_component(self, comp: Component):
         self.components.append(comp)
+        comp.entity = self
         setattr(self, comp.name, comp)
         """
         Small explanation on how setattr works:

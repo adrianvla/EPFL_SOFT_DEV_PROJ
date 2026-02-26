@@ -2,6 +2,7 @@ import arcade
 
 from src.ECS.component import *
 from src.ECS.entity import Entity
+from src.entities.player import MovementComponent
 from src.graphics.textures import *
 from src.include.constants import *
 from src.window.gameview import GameView, grid_to_pixels
@@ -15,7 +16,8 @@ def main() -> None:
         PositionComponent(grid_to_pixels(2), grid_to_pixels(2)),
         SpriteComponent(
             arcade.Sprite(TEXTURE_PLAYER_IDLE_DOWN, scale=SCALE)
-        )
+        ),
+        MovementComponent(),
     ])
     for x in range(40):
         for y in range(20):

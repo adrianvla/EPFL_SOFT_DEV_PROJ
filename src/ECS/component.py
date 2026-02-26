@@ -3,8 +3,9 @@ from typing import Final
 
 class Component:
     # name: Final[str] = "base_component" # each class should have a name
+    entity: object  # back-reference to the owning Entity, set by Entity.add_component
     def __init__(self) -> None:
-        pass
+        self.entity = None
     def update(self, dt: float):
         pass
     def render(self, x:int, y:int):
