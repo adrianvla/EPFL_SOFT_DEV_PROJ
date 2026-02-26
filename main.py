@@ -14,9 +14,7 @@ def main() -> None:
     walls = arcade.SpriteList()
     player = Entity("Player",[
         PositionComponent(grid_to_pixels(2), grid_to_pixels(2)),
-        SpriteComponent(
-            arcade.Sprite(TEXTURE_PLAYER_IDLE_DOWN, scale=SCALE)
-        ),
+        AnimatedSpriteComponent(ANIMATION_PLAYER_IDLE_DOWN, scale=SCALE),
         MovementComponent(),
     ])
     for x in range(40):
@@ -28,12 +26,20 @@ def main() -> None:
         sprite = arcade.Sprite(TEXTURE_BUSH, scale=SCALE)
         sprite.position = (grid_to_pixels(pos[0]), grid_to_pixels(pos[1]))
         walls.append(sprite)
+    crystals = arcade.SpriteList(use_spatial_hash=True)
+    for pos in [(5,2),(6,5),(3,5)]:
+        crystal = arcade.TextureAnimationSprite(animation=ANIMATION_CRYSTAL, scale=SCALE)
+        crystal.position = (grid_to_pixels(pos[0]), grid_to_pixels(pos[1]))
+        crystals.append(crystal)
     game_view = GameView([
         Entity("Ground",[
             SpriteListComponent(grounds)
         ]),
         Entity("Walls",[
             SpriteListComponent(walls)
+        ]),
+        Entity("Crystals",[
+            SpriteListComponent(crystals)
         ]),
         player,
     ])

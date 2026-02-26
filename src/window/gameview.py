@@ -70,6 +70,16 @@ class GameView(arcade.View):
         if pos is None:
             return
         self.camera.position = (pos.x, pos.y)
+
+        # Crystal collision detection
+        player_sprite_comp = getattr(self.player, 'sprite', None)
+        crystals_entity = next((e for e in self.entities if e.name == "Crystals"), None)
+        if player_sprite_comp is not None and crystals_entity is not None:
+            crystals_list = getattr(crystals_entity, 'spriteList', None)
+            if crystals_list is not None:
+                hit_list = arcade.check_for_collision_with_list(player_sprite_comp.sprite, crystals_list.spriteList)
+                for crystal in hit_list:
+                    crystal.remove_from_sprite_lists()
     def on_key_press(self, symbol: int, modifiers: int) -> None:
         """Called when the user presses a key on the keyboard."""
         if self.player is None:

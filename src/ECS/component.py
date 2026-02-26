@@ -26,6 +26,8 @@ class SpriteListComponent(Component):
     def __init__(self, spritelist:arcade.SpriteList) -> None:
         super().__init__()
         self.spriteList = spritelist
+    def update(self, dt: float):
+        self.spriteList.update_animation(dt)
     def render(self, x:int, y:int):
         self.spriteList.draw()
     def append(self, sprite: arcade.Sprite):
@@ -37,6 +39,22 @@ class SpriteComponent(Component):
     def __init__(self, sprite: arcade.Sprite) -> None:
         super().__init__()
         self.sprite = sprite
+        self._sprite_list = arcade.SpriteList()
+        self._sprite_list.append(sprite)
     def render(self, x:int, y:int):
         self.sprite.position = (x, y)
-        arcade.draw_sprite(self.sprite)
+        self._sprite_list.draw()
+
+class AnimatedSpriteComponent(Component):
+    sprite: arcade.TextureAnimationSprite
+    name: Final[str] = "sprite"
+    def __init__(self, animation: arcade.TextureAnimation, scale: float = 1.0) -> None:
+        super().__init__()
+        self.sprite = arcade.TextureAnimationSprite(animation=animation, scale=scale)
+        self._sprite_list = arcade.SpriteList()
+        self._sprite_list.append(self.sprite)
+    def update(self, dt: float):
+        self.sprite.update_animation(dt)
+    def render(self, x:int, y:int):
+        self.sprite.position = (x, y)
+        self._sprite_list.draw()
