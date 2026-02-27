@@ -4,4 +4,4 @@
 
 ## Progression
 
-Format:
+Format: 
