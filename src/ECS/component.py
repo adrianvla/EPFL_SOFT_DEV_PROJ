@@ -15,7 +15,7 @@ class PositionComponent(Component):
     x: int # Position of the entity
     y: int
     name: Final[str] = "pos"
-    def __init__(self, x, y) -> None:
+    def __init__(self, x:int, y:int) -> None:
         super().__init__()
         self.x = x
         self.y = y
