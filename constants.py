@@ -9,3 +9,9 @@ TILE_SIZE = 32
 
 MAX_WINDOW_WIDTH = 14 * TILE_SIZE
 MAX_WINDOW_HEIGHT = 14 * TILE_SIZE
+
+PLAYER_MOVEMENT_SPEED = 4
+"""Speed of the player, in pixels per frame."""
+
+CAMERA_MARGIN = 100
+"""How close (in pixels) the player can get to the viewport edge before the camera starts scrolling."""
