@@ -206,3 +206,51 @@ def _build_decouverte() -> Map:
 
 
 MAP_DECOUVERTE: Final[Map] = _build_decouverte()
+
+
+def compute_spinner_limits(
+    map: Map, x: int, y: int, horizontal: bool
+) -> tuple[int, int]:
+    """Compute the movement limits for a spinner at grid position (x, y).
+
+    For a horizontal spinner, returns (left_x, right_x) in grid coordinates:
+    the spinner bounces between these two columns (inclusive).
+
+    For a vertical spinner, returns (bottom_y, top_y) in grid coordinates:
+    the spinner bounces between these two rows (inclusive).
+
+    The limits are the nearest non-BUSH cells before hitting a bush (or the
+    map edge) in each direction.
+    """
+    if horizontal:
+        # Scan left for the nearest bush or map edge
+        left = x
+        for lx in range(x - 1, -1, -1):
+            if map.get(lx, y) == GridCell.BUSH:
+                break
+            left = lx
+
+        # Scan right for the nearest bush or map edge
+        right = x
+        for rx in range(x + 1, map.width):
+            if map.get(rx, y) == GridCell.BUSH:
+                break
+            right = rx
+
+        return (left, right)
+    else:
+        # Scan down for the nearest bush or map edge
+        bottom = y
+        for by in range(y - 1, -1, -1):
+            if map.get(x, by) == GridCell.BUSH:
+                break
+            bottom = by
+
+        # Scan up for the nearest bush or map edge
+        top = y
+        for ty in range(y + 1, map.height):
+            if map.get(x, ty) == GridCell.BUSH:
+                break
+            top = ty
+
+        return (bottom, top)

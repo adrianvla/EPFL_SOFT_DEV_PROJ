@@ -15,3 +15,6 @@ PLAYER_MOVEMENT_SPEED = 4
 
 CAMERA_MARGIN = 100
 """How close (in pixels) the player can get to the viewport edge before the camera starts scrolling."""
+
+SPINNER_SPEED = 3
+"""Speed of spinners, in pixels per frame."""

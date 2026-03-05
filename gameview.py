@@ -2,7 +2,7 @@ from typing import Final
 import arcade
 
 from constants import *
-from map import GridCell, Map
+from map import GridCell, Map, compute_spinner_limits
 from textures import *
 
 
@@ -24,6 +24,7 @@ class GameView(arcade.View):
     grounds: Final[arcade.SpriteList[arcade.Sprite]]
     walls: Final[arcade.SpriteList[arcade.Sprite]]
     crystals: Final[arcade.SpriteList[arcade.TextureAnimationSprite]]
+    spinners: Final[arcade.SpriteList[arcade.TextureAnimationSprite]]
 
     physics_engine: Final[arcade.PhysicsEngineSimple]
     camera: Final[arcade.camera.Camera2D]
@@ -56,6 +57,7 @@ class GameView(arcade.View):
         self.grounds = arcade.SpriteList(use_spatial_hash=True)
         self.walls = arcade.SpriteList(use_spatial_hash=True)
         self.crystals = arcade.SpriteList(use_spatial_hash=True)
+        self.spinners = arcade.SpriteList()
 
         # Build sprites from the map grid
         for y in range(map.height):
@@ -77,6 +79,22 @@ class GameView(arcade.View):
                     )
                     crystal.position = (grid_to_pixels(x), grid_to_pixels(y))
                     self.crystals.append(crystal)
+                elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):
+                    horizontal = cell == GridCell.SPINNER_H
+                    lo, hi = compute_spinner_limits(map, x, y, horizontal)
+                    spinner = arcade.TextureAnimationSprite(
+                        animation=ANIMATION_SPINNER, scale=SCALE
+                    )
+                    spinner.position = (grid_to_pixels(x), grid_to_pixels(y))
+                    if horizontal:
+                        spinner.change_x = +SPINNER_SPEED
+                        spinner.boundary_left = float(grid_to_pixels(lo))
+                        spinner.boundary_right = float(grid_to_pixels(hi))
+                    else:
+                        spinner.change_y = +SPINNER_SPEED
+                        spinner.boundary_bottom = float(grid_to_pixels(lo))
+                        spinner.boundary_top = float(grid_to_pixels(hi))
+                    self.spinners.append(spinner)
 
         # Physics engine handles wall collisions
         self.physics_engine = arcade.PhysicsEngineSimple(self.player, self.walls)
@@ -103,6 +121,7 @@ class GameView(arcade.View):
             self.grounds.draw()
             self.walls.draw()
             self.crystals.draw()
+            self.spinners.draw()
             self.player_list.draw()
 
     def on_update(self, delta_time: float) -> None:
@@ -113,6 +132,27 @@ class GameView(arcade.View):
         self.physics_engine.update()
         self.player.update_animation()
         self.crystals.update_animation()
+
+        # ── Spinner movement ────────────────────────────────────────
+        for spinner in self.spinners:
+            spinner.update_animation()
+            spinner.center_x += spinner.change_x
+            spinner.center_y += spinner.change_y
+
+            # Bounce off pre-computed limits
+            if spinner.change_x > 0 and spinner.center_x >= spinner.boundary_right:
+                spinner.center_x = spinner.boundary_right
+                spinner.change_x = -spinner.change_x
+            elif spinner.change_x < 0 and spinner.center_x <= spinner.boundary_left:
+                spinner.center_x = spinner.boundary_left
+                spinner.change_x = -spinner.change_x
+
+            if spinner.change_y > 0 and spinner.center_y >= spinner.boundary_top:
+                spinner.center_y = spinner.boundary_top
+                spinner.change_y = -spinner.change_y
+            elif spinner.change_y < 0 and spinner.center_y <= spinner.boundary_bottom:
+                spinner.center_y = spinner.boundary_bottom
+                spinner.change_y = -spinner.change_y
 
         # ── Camera: dead-zone + world-clamping ──────────────────────
         cam_x, cam_y = self.camera.position
@@ -147,6 +187,11 @@ class GameView(arcade.View):
         for crystal in hit_list:
             crystal.remove_from_sprite_lists()
             arcade.play_sound(SOUND_CRYSTAL_COLLECT)
+
+        # ── Spinner collision detection (player dies) ───────────────
+        if arcade.check_for_collision_with_list(self.player, self.spinners):
+            new_view = GameView(self.map)
+            self.window.show_view(new_view)
 
     def _update_movement(self) -> None:
         """Derive player velocity from the set of currently-pressed keys."""
