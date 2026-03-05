@@ -1,11 +1,12 @@
 import arcade
 
 from gameview import GameView
+from map import MAP_DECOUVERTE
 
 
 def test_opposite_key_overlap(window: arcade.Window) -> None:
     """Press RIGHT, press LEFT, release RIGHT -> player should still move LEFT."""
-    view = GameView()
+    view = GameView(MAP_DECOUVERTE)
     window.show_view(view)
 
     # Press RIGHT
@@ -27,7 +28,7 @@ def test_opposite_key_overlap(window: arcade.Window) -> None:
 
 def test_opposite_key_overlap_vertical(window: arcade.Window) -> None:
     """Press UP, press DOWN, release UP -> player should still move DOWN."""
-    view = GameView()
+    view = GameView(MAP_DECOUVERTE)
     window.show_view(view)
 
     # Press UP

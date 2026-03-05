@@ -2,6 +2,7 @@ from typing import Final
 import arcade
 
 from constants import *
+from map import GridCell, Map
 from textures import *
 
 
@@ -15,6 +16,8 @@ class GameView(arcade.View):
     world_width: Final[int]
     world_height: Final[int]
 
+    map: Final[Map]
+
     player: Final[arcade.TextureAnimationSprite]
     player_list: Final[arcade.SpriteList[arcade.TextureAnimationSprite]]
 
@@ -26,60 +29,54 @@ class GameView(arcade.View):
     camera: Final[arcade.camera.Camera2D]
     pressed_keys: set[int]
 
-    def __init__(self) -> None:
+    def __init__(self, map: Map) -> None:
         # Magical incantation: initialize the Arcade view
         super().__init__()
 
         # Choose a nice comfy background color
         self.background_color = arcade.csscolor.CORNFLOWER_BLUE
 
+        self.map = map
+
         # Setup our game
-        self.world_width = 40 * TILE_SIZE
-        self.world_height = 20 * TILE_SIZE
+        self.world_width = map.width * TILE_SIZE
+        self.world_height = map.height * TILE_SIZE
 
         # Player
         self.player = arcade.TextureAnimationSprite(
             animation=ANIMATION_PLAYER_IDLE_DOWN,
-            scale=SCALE, center_x=grid_to_pixels(2), center_y=grid_to_pixels(2)
+            scale=SCALE,
+            center_x=grid_to_pixels(map.player_start_x),
+            center_y=grid_to_pixels(map.player_start_y),
         )
         self.player_list = arcade.SpriteList()
         self.player_list.append(self.player)
 
-        # Ground tiles
+        # Sprite lists
         self.grounds = arcade.SpriteList(use_spatial_hash=True)
-        for x in range(40):
-            for y in range(20):
-                sprite = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
-                sprite.position = (grid_to_pixels(x), grid_to_pixels(y))
-                self.grounds.append(sprite)
-
-        # Walls (bushes)
         self.walls = arcade.SpriteList(use_spatial_hash=True)
-        for pos in [(3, 6), (7, 2), (2, 10), (3, 8)]:
-            sprite = arcade.Sprite(TEXTURE_BUSH, scale=SCALE)
-            sprite.position = (grid_to_pixels(pos[0]), grid_to_pixels(pos[1]))
-            self.walls.append(sprite)
-
-        # Border walls
-        for x in range(40):
-            for y in (0, 19):
-                sprite = arcade.Sprite(TEXTURE_BUSH, scale=SCALE)
-                sprite.position = (grid_to_pixels(x), grid_to_pixels(y))
-                self.walls.append(sprite)
-        for y in range(1, 19):
-            for x in (0, 39):
-                sprite = arcade.Sprite(TEXTURE_BUSH, scale=SCALE)
-                sprite.position = (grid_to_pixels(x), grid_to_pixels(y))
-                self.walls.append(sprite)
-
-        # Crystals
         self.crystals = arcade.SpriteList(use_spatial_hash=True)
-        for pos in [(5, 2), (6, 5), (3, 5)]:
-            crystal = arcade.TextureAnimationSprite(
-                animation=ANIMATION_CRYSTAL, scale=SCALE
-            )
-            crystal.position = (grid_to_pixels(pos[0]), grid_to_pixels(pos[1]))
-            self.crystals.append(crystal)
+
+        # Build sprites from the map grid
+        for y in range(map.height):
+            for x in range(map.width):
+                cell = map.get(x, y)
+
+                # Every cell gets a grass tile underneath
+                grass = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
+                grass.position = (grid_to_pixels(x), grid_to_pixels(y))
+                self.grounds.append(grass)
+
+                if cell == GridCell.BUSH:
+                    sprite = arcade.Sprite(TEXTURE_BUSH, scale=SCALE)
+                    sprite.position = (grid_to_pixels(x), grid_to_pixels(y))
+                    self.walls.append(sprite)
+                elif cell == GridCell.CRYSTAL:
+                    crystal = arcade.TextureAnimationSprite(
+                        animation=ANIMATION_CRYSTAL, scale=SCALE
+                    )
+                    crystal.position = (grid_to_pixels(x), grid_to_pixels(y))
+                    self.crystals.append(crystal)
 
         # Physics engine handles wall collisions
         self.physics_engine = arcade.PhysicsEngineSimple(self.player, self.walls)
@@ -186,7 +183,7 @@ class GameView(arcade.View):
             case arcade.key.DOWN:
                 self.player.change_y = -PLAYER_MOVEMENT_SPEED
             case arcade.key.ESCAPE:
-                new_view = GameView()
+                new_view = GameView(self.map)
                 self.window.show_view(new_view)
 
     def on_key_release(self, symbol: int, modifiers: int) -> None:
