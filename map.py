@@ -75,7 +75,6 @@ def load_map_from_string(text: str) -> Map:
     lines = text.split("\n")
     idx = 0
 
-    # ── Parse configuration section ─────────────────────────────
     config: dict[str, str] = {}
     found_separator = False
     while idx < len(lines):
@@ -94,7 +93,6 @@ def load_map_from_string(text: str) -> Map:
     if not found_separator:
         raise InvalidMapFileException("Missing '---' separator after configuration")
 
-    # Extract width and height
     if "width" not in config:
         raise InvalidMapFileException("Missing 'width' in configuration")
     if "height" not in config:
@@ -170,17 +168,12 @@ def load_map_from_string(text: str) -> Map:
 
 
 def load_map_from_file(path: str) -> Map:
-    """Load a map from a file path.
-
-    Raises InvalidMapFileException on format errors,
-    and FileNotFoundError / OSError on I/O errors.
-    """
     with open(path, "r") as f:
         return load_map_from_string(f.read())
 
 
 def _build_decouverte() -> Map:
-    """Build the hard-coded 'découverte' map (40×20)."""
+    """Build the hard-coded map 40×20"""
     w, h = 40, 20
     grid: list[list[GridCell]] = [
         [GridCell.GRASS] * w for _ in range(h)

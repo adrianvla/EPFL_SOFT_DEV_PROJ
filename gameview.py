@@ -114,7 +114,7 @@ class GameView(arcade.View):
         self.window.height = min(MAX_WINDOW_HEIGHT, self.world_height)
 
     def on_draw(self) -> None:
-        """Render the screen."""
+        """Render"""
         self.clear() # always start with self.clear()
 
         with self.camera.activate():
@@ -125,10 +125,7 @@ class GameView(arcade.View):
             self.player_list.draw()
 
     def on_update(self, delta_time: float) -> None:
-        """Called once per frame, before drawing.
-
-        This is where in-world time "advances", or "ticks".
-        """
+        """Called once per frame before drawing."""
         self.physics_engine.update()
         self.player.update_animation()
         self.crystals.update_animation()

@@ -19,7 +19,6 @@ def main() -> None:
         print(f"Error: invalid map file '{map_path}': {e}")
         sys.exit(1)
 
-    # Create the (unique) Window, setup our GameView, and launch
     window = arcade.Window(MAX_WINDOW_WIDTH, MAX_WINDOW_HEIGHT, WINDOW_TITLE)
     game_view = GameView(game_map)
     window.show_view(game_view)

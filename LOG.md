@@ -3,5 +3,4 @@
 # Journal
 
 ## Progression
-
-Format: 
+see git commits for more details.
