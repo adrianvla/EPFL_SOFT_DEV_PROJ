@@ -1,10 +1,16 @@
+from __future__ import annotations
+
+from typing import TypeVar
+
 from ..ECS.component import *
 
+_T = TypeVar("_T", bound=Component)
+
 class Entity:
-    components: list[Component] = []
-    name: str = "Entity"
-    renderSubscribers: list[Component] = []
-    updateSubscribers: list[Component] = []
+    components: list[Component]
+    name: str
+    renderSubscribers: list[Component]
+    updateSubscribers: list[Component]
     def __init__(self, name:str, components: list[Component]) -> None:
         self.components = []
         self.renderSubscribers = []
@@ -13,7 +19,7 @@ class Entity:
         for comp in components:
             self.add_component(comp)
 
-    def add_component(self, comp: Component):
+    def add_component(self, comp: Component) -> None:
         self.components.append(comp)
         comp.entity = self
         setattr(self, comp.name, comp)
@@ -30,16 +36,19 @@ class Entity:
         if comp.update != Component.update:
             self.updateSubscribers.append(comp)
 
-    def get_component(self, name: str) -> Component | None:
-        """Return the component with the given name, or None if not found."""
-        return getattr(self, name, None)
+    def get_component(self, name: str, cls: type[_T]) -> _T | None:
+        """Return the component with the given name and type, or None if not found."""
+        comp = getattr(self, name, None)
+        if isinstance(comp, cls):
+            return comp
+        return None
 
-    def update(self, dt: float):
+    def update(self, dt: float) -> None:
         for component in self.updateSubscribers:
             component.update(dt)
 
-    def render(self):
-        pos = self.get_component('pos')
+    def render(self) -> None:
+        pos = self.get_component('pos', PositionComponent)
         x = pos.x if pos else 0
         y = pos.y if pos else 0
         for component in self.renderSubscribers:

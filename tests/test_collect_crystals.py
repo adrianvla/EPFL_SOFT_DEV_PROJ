@@ -5,14 +5,16 @@ from src.window.gameview import GameView
 
 
 def test_collect_crystals(window: arcade.Window) -> None:
-    entities, player, crystals = create_default_world()
-    view = GameView(entities, player, crystals)
+    entities, player = create_default_world()
+    view = GameView(entities, player)
     window.show_view(view)
 
     INITIAL_CRYSTAL_COUNT = 3
 
     # Make sure we have the amount of crystals we expect at the start
-    assert len(view.crystals) == INITIAL_CRYSTAL_COUNT
+    crystals = view.crystals
+    assert crystals is not None
+    assert len(crystals) == INITIAL_CRYSTAL_COUNT
 
     # Start moving right
     view.on_key_press(arcade.key.RIGHT, 0)
@@ -21,7 +23,9 @@ def test_collect_crystals(window: arcade.Window) -> None:
     window.test(60)
 
     # We should have collected the first crystal
-    assert len(view.crystals) == INITIAL_CRYSTAL_COUNT - 1
+    crystals = view.crystals
+    assert crystals is not None
+    assert len(crystals) == INITIAL_CRYSTAL_COUNT - 1
 
     # Stop moving right, move up
     view.on_key_release(arcade.key.RIGHT, 0)
@@ -31,4 +35,6 @@ def test_collect_crystals(window: arcade.Window) -> None:
     window.test(60)
 
     # We should have collected the second crystal
-    assert len(view.crystals) == INITIAL_CRYSTAL_COUNT - 2
+    crystals = view.crystals
+    assert crystals is not None
+    assert len(crystals) == INITIAL_CRYSTAL_COUNT - 2

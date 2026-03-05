@@ -1,9 +1,10 @@
 import pytest
 import arcade
+from collections.abc import Iterator
 
 
 @pytest.fixture(scope="session")
-def window():
+def window() -> Iterator[arcade.Window]:
     """
     Provide a single shared arcade.Window for the entire test session.
 

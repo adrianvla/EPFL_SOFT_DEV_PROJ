@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Final
 
-from src.ECS.component import Component
+from src.ECS.component import Component, PositionComponent
 
 
 class MovementComponent(Component):
@@ -15,7 +15,9 @@ class MovementComponent(Component):
         self.change_y = 0.0
 
     def update(self, dt: float) -> None:
-        pos = self.entity.get_component('pos')
+        if self.entity is None:
+            return
+        pos = self.entity.get_component('pos', PositionComponent)
         if pos is None:
             return
         pos.x += self.change_x

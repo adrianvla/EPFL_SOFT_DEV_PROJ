@@ -8,8 +8,8 @@ from src.include.constants import *
 from src.window.gameview import GameView, grid_to_pixels
 
 
-def create_default_world() -> tuple[list[Entity], Entity, arcade.SpriteList]:
-    """Create the default game world. Returns (entities, player, crystals)."""
+def create_default_world() -> tuple[list[Entity], Entity]:
+    """Create the default game world. Returns (entities, player)."""
     grounds = arcade.SpriteList()
     walls = arcade.SpriteList()
 
@@ -25,7 +25,7 @@ def create_default_world() -> tuple[list[Entity], Entity, arcade.SpriteList]:
         walls.append(sprite)
 
     crystals = arcade.SpriteList(use_spatial_hash=True)
-    for pos in [(5,2),(6,5),(3,5)]: #[(5,2),(9,5),(3,8)]:
+    for pos in [(5,2),(6,5),(3,5)]:
         crystal = arcade.TextureAnimationSprite(animation=ANIMATION_CRYSTAL, scale=SCALE)
         crystal.position = (grid_to_pixels(pos[0]), grid_to_pixels(pos[1]))
         crystals.append(crystal)
@@ -42,14 +42,14 @@ def create_default_world() -> tuple[list[Entity], Entity, arcade.SpriteList]:
         Entity("Crystals", [SpriteListComponent(crystals)]),
         player,
     ]
-    return entities, player, crystals
+    return entities, player
 
 
 def main() -> None:
     # Create the (unique) Window, setup our GameView, and launch
     window = arcade.Window(MAX_WINDOW_WIDTH, MAX_WINDOW_HEIGHT, WINDOW_TITLE)
-    entities, player, crystals = create_default_world()
-    game_view = GameView(entities, player, crystals)
+    entities, player = create_default_world()
+    game_view = GameView(entities, player)
     window.show_view(game_view)
 
     arcade.run()

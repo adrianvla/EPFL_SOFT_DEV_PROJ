@@ -1,16 +1,17 @@
 import arcade
 
 from main import create_default_world
+from src.entities.player import MovementComponent
 from src.window.gameview import GameView
 
 
 def test_opposite_key_overlap(window: arcade.Window) -> None:
     """Press RIGHT, press LEFT, release RIGHT -> player should still move LEFT."""
-    entities, player, crystals = create_default_world()
-    view = GameView(entities, player, crystals)
+    entities, player = create_default_world()
+    view = GameView(entities, player)
     window.show_view(view)
 
-    movement = player.get_component('movement')
+    movement = player.get_component('movement', MovementComponent)
     assert movement is not None
 
     # Press RIGHT
@@ -32,11 +33,11 @@ def test_opposite_key_overlap(window: arcade.Window) -> None:
 
 def test_opposite_key_overlap_vertical(window: arcade.Window) -> None:
     """Press UP, press DOWN, release UP -> player should still move DOWN."""
-    entities, player, crystals = create_default_world()
-    view = GameView(entities, player, crystals)
+    entities, player = create_default_world()
+    view = GameView(entities, player)
     window.show_view(view)
 
-    movement = player.get_component('movement')
+    movement = player.get_component('movement', MovementComponent)
     assert movement is not None
 
     # Press UP

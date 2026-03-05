@@ -1,14 +1,19 @@
+from __future__ import annotations
+
 import arcade
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from .entity import Entity
 
 class Component:
-    # name: Final[str] = "base_component" # each class should have a name
-    entity: object  # back-reference to the owning Entity, set by Entity.add_component
+    name: str = "base_component"
+    entity: Entity | None  # back-reference to the owning Entity, set by Entity.add_component
     def __init__(self) -> None:
         self.entity = None
-    def update(self, dt: float):
+    def update(self, dt: float) -> None:
         pass
-    def render(self, x:int, y:int):
+    def render(self, x: int, y: int) -> None:
         pass
 
 class PositionComponent(Component):
@@ -26,11 +31,11 @@ class SpriteListComponent(Component):
     def __init__(self, spritelist:arcade.SpriteList) -> None:
         super().__init__()
         self.spriteList = spritelist
-    def update(self, dt: float):
+    def update(self, dt: float) -> None:
         self.spriteList.update_animation(dt)
-    def render(self, x:int, y:int):
+    def render(self, x: int, y: int) -> None:
         self.spriteList.draw()
-    def append(self, sprite: arcade.Sprite):
+    def append(self, sprite: arcade.Sprite) -> None:
         self.spriteList.append(sprite)
 
 class SpriteComponent(Component):
@@ -41,7 +46,7 @@ class SpriteComponent(Component):
         self.sprite = sprite
         self._sprite_list = arcade.SpriteList()
         self._sprite_list.append(sprite)
-    def render(self, x:int, y:int):
+    def render(self, x: int, y: int) -> None:
         self.sprite.position = (x, y)
         self._sprite_list.draw()
 
@@ -53,8 +58,8 @@ class AnimatedSpriteComponent(Component):
         self.sprite = arcade.TextureAnimationSprite(animation=animation, scale=scale)
         self._sprite_list = arcade.SpriteList()
         self._sprite_list.append(self.sprite)
-    def update(self, dt: float):
+    def update(self, dt: float) -> None:
         self.sprite.update_animation(dt)
-    def render(self, x:int, y:int):
+    def render(self, x: int, y: int) -> None:
         self.sprite.position = (x, y)
         self._sprite_list.draw()
