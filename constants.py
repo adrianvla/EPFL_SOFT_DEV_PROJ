@@ -18,3 +18,6 @@ CAMERA_MARGIN = 100
 
 SPINNER_SPEED = 3
 """Speed of spinners, in pixels per frame."""
+
+HOLE_FALL_DISTANCE = 16
+"""Maximum distance (in pixels) from a hole center at which the player falls."""

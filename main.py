@@ -4,6 +4,7 @@ import arcade
 from constants import *
 from gameview import GameView
 from map import InvalidMapFileException, load_map_from_file
+from player import Player
 
 DEFAULT_MAP_PATH = "maps/map1.txt"
 
@@ -22,6 +23,7 @@ def main() -> None:
     window = arcade.Window(MAX_WINDOW_WIDTH, MAX_WINDOW_HEIGHT, WINDOW_TITLE)
     game_view = GameView(game_map)
     window.show_view(game_view)
+    arcade.show_hit
     arcade.run()
 
 if __name__ == "__main__":

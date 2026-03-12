@@ -1,13 +1,23 @@
 from typing import Final
 import arcade
 
+from player import *
 from constants import *
-from map import GridCell, Map, compute_spinner_limits
+from crystal import Crystal
+from direction import Direction
+from hole import Hole, compute_hole_danger_zone
+from map import GridCell, Map
+from spinner import Spinner
 from textures import *
+from utils import *
 
+KEY_TO_DIRECTION: dict[int, Direction] = {
+    arcade.key.UP: Direction.NORD,
+    arcade.key.DOWN: Direction.SUD,
+    arcade.key.RIGHT: Direction.EST,
+    arcade.key.LEFT: Direction.OUEST,
+}
 
-def grid_to_pixels(i: int) -> int:
-    return i * TILE_SIZE + (TILE_SIZE // 2)
 
 
 class GameView(arcade.View):
@@ -18,17 +28,18 @@ class GameView(arcade.View):
 
     map: Final[Map]
 
-    player: Final[arcade.TextureAnimationSprite]
-    player_list: Final[arcade.SpriteList[arcade.TextureAnimationSprite]]
+    player: Final[Player]
+
 
     grounds: Final[arcade.SpriteList[arcade.Sprite]]
     walls: Final[arcade.SpriteList[arcade.Sprite]]
-    crystals: Final[arcade.SpriteList[arcade.TextureAnimationSprite]]
-    spinners: Final[arcade.SpriteList[arcade.TextureAnimationSprite]]
+    crystals: Final[list[Crystal]]
+    holes: Final[list[Hole]]
+    hole_danger_zone: Final[set[tuple[int, int]]]
+    spinners: Final[list[Spinner]]
 
     physics_engine: Final[arcade.PhysicsEngineSimple]
     camera: Final[arcade.camera.Camera2D]
-    pressed_keys: set[int]
 
     def __init__(self, map: Map) -> None:
         # Magical incantation: initialize the Arcade view
@@ -43,21 +54,14 @@ class GameView(arcade.View):
         self.world_width = map.width * TILE_SIZE
         self.world_height = map.height * TILE_SIZE
 
-        # Player
-        self.player = arcade.TextureAnimationSprite(
-            animation=ANIMATION_PLAYER_IDLE_DOWN,
-            scale=SCALE,
-            center_x=grid_to_pixels(map.player_start_x),
-            center_y=grid_to_pixels(map.player_start_y),
-        )
-        self.player_list = arcade.SpriteList()
-        self.player_list.append(self.player)
+        self.player = Player(map)
 
         # Sprite lists
         self.grounds = arcade.SpriteList(use_spatial_hash=True)
         self.walls = arcade.SpriteList(use_spatial_hash=True)
-        self.crystals = arcade.SpriteList(use_spatial_hash=True)
-        self.spinners = arcade.SpriteList()
+        self.crystals = []
+        self.holes = []
+        self.spinners = []
 
         # Build sprites from the map grid
         for y in range(map.height):
@@ -74,36 +78,23 @@ class GameView(arcade.View):
                     sprite.position = (grid_to_pixels(x), grid_to_pixels(y))
                     self.walls.append(sprite)
                 elif cell == GridCell.CRYSTAL:
-                    crystal = arcade.TextureAnimationSprite(
-                        animation=ANIMATION_CRYSTAL, scale=SCALE
-                    )
-                    crystal.position = (grid_to_pixels(x), grid_to_pixels(y))
+                    crystal = Crystal(x, y, SCALE)
                     self.crystals.append(crystal)
                 elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):
-                    horizontal = cell == GridCell.SPINNER_H
-                    lo, hi = compute_spinner_limits(map, x, y, horizontal)
-                    spinner = arcade.TextureAnimationSprite(
-                        animation=ANIMATION_SPINNER, scale=SCALE
-                    )
-                    spinner.position = (grid_to_pixels(x), grid_to_pixels(y))
-                    if horizontal:
-                        spinner.change_x = +SPINNER_SPEED
-                        spinner.boundary_left = float(grid_to_pixels(lo))
-                        spinner.boundary_right = float(grid_to_pixels(hi))
-                    else:
-                        spinner.change_y = +SPINNER_SPEED
-                        spinner.boundary_bottom = float(grid_to_pixels(lo))
-                        spinner.boundary_top = float(grid_to_pixels(hi))
+                    spinner = Spinner(x, y, cell == GridCell.SPINNER_H, map, SCALE)
                     self.spinners.append(spinner)
+                elif cell == GridCell.HOLE:
+                    hole = Hole(x, y, SCALE)
+                    self.holes.append(hole)
+
+        # Precompute hole danger zone for O(1) fall detection
+        self.hole_danger_zone = compute_hole_danger_zone(self.holes)
 
         # Physics engine handles wall collisions
-        self.physics_engine = arcade.PhysicsEngineSimple(self.player, self.walls)
+        self.physics_engine = arcade.PhysicsEngineSimple(self.player.sprite, self.walls)
 
         # Camera
         self.camera = arcade.camera.Camera2D()
-
-        # Keyboard state for better key handling
-        self.pressed_keys = set()
 
     def on_show_view(self) -> None:
         """Called automatically by 'window.show_view(game_view)' in main.py."""
@@ -120,36 +111,25 @@ class GameView(arcade.View):
         with self.camera.activate():
             self.grounds.draw()
             self.walls.draw()
-            self.crystals.draw()
-            self.spinners.draw()
-            self.player_list.draw()
+            for hole in self.holes:
+                hole.draw()
+            for crystal in self.crystals:
+                crystal.draw()
+            for spinner in self.spinners:
+                spinner.draw()
+            self.player.draw()
 
     def on_update(self, delta_time: float) -> None:
         """Called once per frame before drawing."""
         self.physics_engine.update()
-        self.player.update_animation()
-        self.crystals.update_animation()
+        self.player.on_update(delta_time)
+
+        for crystal in self.crystals:
+            crystal.on_update(delta_time)
 
         # ── Spinner movement ────────────────────────────────────────
         for spinner in self.spinners:
-            spinner.update_animation()
-            spinner.center_x += spinner.change_x
-            spinner.center_y += spinner.change_y
-
-            # Bounce off pre-computed limits
-            if spinner.change_x > 0 and spinner.center_x >= spinner.boundary_right:
-                spinner.center_x = spinner.boundary_right
-                spinner.change_x = -spinner.change_x
-            elif spinner.change_x < 0 and spinner.center_x <= spinner.boundary_left:
-                spinner.center_x = spinner.boundary_left
-                spinner.change_x = -spinner.change_x
-
-            if spinner.change_y > 0 and spinner.center_y >= spinner.boundary_top:
-                spinner.center_y = spinner.boundary_top
-                spinner.change_y = -spinner.change_y
-            elif spinner.change_y < 0 and spinner.center_y <= spinner.boundary_bottom:
-                spinner.center_y = spinner.boundary_bottom
-                spinner.change_y = -spinner.change_y
+            spinner.on_update(delta_time)
 
         # ── Camera: dead-zone + world-clamping ──────────────────────
         cam_x, cam_y = self.camera.position
@@ -161,7 +141,7 @@ class GameView(arcade.View):
         bottom_edge = cam_y - vh / 2
         top_edge = cam_y + vh / 2
 
-        px, py = self.player.position
+        px, py = self.player.pos
 
         if px - left_edge < CAMERA_MARGIN:
             cam_x = px - CAMERA_MARGIN + vw / 2
@@ -180,55 +160,33 @@ class GameView(arcade.View):
         self.camera.position = (cam_x, cam_y)
 
         # ── Crystal collision detection ─────────────────────────────
-        hit_list = arcade.check_for_collision_with_list(self.player, self.crystals)
-        for crystal in hit_list:
-            crystal.remove_from_sprite_lists()
-            arcade.play_sound(SOUND_CRYSTAL_COLLECT)
+        for crystal in self.crystals[:]:
+            if not crystal.collected and arcade.check_for_collision(self.player.sprite, crystal):
+                crystal.collect()
+                self.crystals.remove(crystal)
 
         # ── Spinner collision detection (player dies) ───────────────
-        if arcade.check_for_collision_with_list(self.player, self.spinners):
+        if any(arcade.check_for_collision(self.player.sprite, s) for s in self.spinners):
             new_view = GameView(self.map)
             self.window.show_view(new_view)
 
-    def _update_movement(self) -> None:
-        """Derive player velocity from the set of currently-pressed keys."""
-        # Horizontal: last-pressed wins when both are held
-        if arcade.key.RIGHT in self.pressed_keys and arcade.key.LEFT in self.pressed_keys:
-            pass  # velocity was already set by on_key_press
-        elif arcade.key.RIGHT in self.pressed_keys:
-            self.player.change_x = +PLAYER_MOVEMENT_SPEED
-        elif arcade.key.LEFT in self.pressed_keys:
-            self.player.change_x = -PLAYER_MOVEMENT_SPEED
-        else:
-            self.player.change_x = 0
-
-        # Vertical
-        if arcade.key.UP in self.pressed_keys and arcade.key.DOWN in self.pressed_keys:
-            pass
-        elif arcade.key.UP in self.pressed_keys:
-            self.player.change_y = +PLAYER_MOVEMENT_SPEED
-        elif arcade.key.DOWN in self.pressed_keys:
-            self.player.change_y = -PLAYER_MOVEMENT_SPEED
-        else:
-            self.player.change_y = 0
+        # ── Hole collision detection (player falls) ─────────────────
+        px, py = self.player.pos
+        if (round(px), round(py)) in self.hole_danger_zone:
+            new_view = GameView(self.map)
+            self.window.show_view(new_view)
 
     def on_key_press(self, symbol: int, modifiers: int) -> None:
-        """Called when the user presses a key on the keyboard."""
-        self.pressed_keys.add(symbol)
-        match symbol:
-            case arcade.key.RIGHT:
-                self.player.change_x = +PLAYER_MOVEMENT_SPEED
-            case arcade.key.LEFT:
-                self.player.change_x = -PLAYER_MOVEMENT_SPEED
-            case arcade.key.UP:
-                self.player.change_y = +PLAYER_MOVEMENT_SPEED
-            case arcade.key.DOWN:
-                self.player.change_y = -PLAYER_MOVEMENT_SPEED
-            case arcade.key.ESCAPE:
-                new_view = GameView(self.map)
-                self.window.show_view(new_view)
+        if symbol == arcade.key.ESCAPE:
+            new_view = GameView(self.map)
+            self.window.show_view(new_view)
+            return
+
+        direction = KEY_TO_DIRECTION.get(symbol)
+        if direction is not None:
+            self.player.on_direction_press(direction)
 
     def on_key_release(self, symbol: int, modifiers: int) -> None:
-        """Called when the user releases a key on the keyboard."""
-        self.pressed_keys.discard(symbol)
-        self._update_movement()
+        direction = KEY_TO_DIRECTION.get(symbol)
+        if direction is not None:
+            self.player.on_direction_release(direction)

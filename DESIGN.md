@@ -107,3 +107,14 @@ It is called by Arcade when a key is pressed. It adds the key to `pressed_keys` 
 
 ### The method on_key_release
 It is called by Arcade when a key is released. It removes the key from `pressed_keys` and calls `_update_movement` to recalculate the velocity based on the remaining held keys.
+
+
+
+# "Question de design"
+### Week 4
+Comment définir Direction?: We used an Enum for Direction.
+Pour bouger le joueur on passe aux méthodes juste la direction, on n'a pas besoin de lui donner d'autres keys que →↑↓←.
+
+pas une question mais: on a fait des Spinners et des Crystaux des classes à eux-mêmes, et donc on les draw itérativement, comme on en a peu ce n'est pas grave, pour un compromis de plus de flexibilité.
+
+pour calculer en O(1) les trous, on a utilisé un algorithme flood-fill: donc en gros on fait un BFS avec un queue et on increase à chaque fois plus on s'éloigne du trou, pour build la map des trous. Donc après on peut la query en O(1) et c super !!! (generally this approach is called SDF, signed distance field, mais ici il est unsigned distance field)
