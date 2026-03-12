@@ -2,6 +2,7 @@ from typing import Final
 import arcade
 
 from player import *
+from boomerang import Boomerang
 from constants import *
 from crystal import Crystal
 from direction import Direction
@@ -21,7 +22,7 @@ KEY_TO_DIRECTION: dict[int, Direction] = {
 
 
 class GameView(arcade.View):
-    """Main in-game view."""
+    # Main in-game view
 
     world_width: Final[int]
     world_height: Final[int]
@@ -40,6 +41,7 @@ class GameView(arcade.View):
 
     physics_engine: Final[arcade.PhysicsEngineSimple]
     camera: Final[arcade.camera.Camera2D]
+    boomerang: Final[Boomerang]
 
     def __init__(self, map: Map) -> None:
         # Magical incantation: initialize the Arcade view
@@ -96,8 +98,11 @@ class GameView(arcade.View):
         # Camera
         self.camera = arcade.camera.Camera2D()
 
+        # Boomerang
+        self.boomerang = Boomerang()
+
     def on_show_view(self) -> None:
-        """Called automatically by 'window.show_view(game_view)' in main.py."""
+        # Called automatically by 'window.show_view(game_view)' in main.py
         # When we show the view, adjust the window's size to our world size.
         # If the world size is smaller than the maximum window size, we should
         # limit the size of the window.
@@ -105,7 +110,7 @@ class GameView(arcade.View):
         self.window.height = min(MAX_WINDOW_HEIGHT, self.world_height)
 
     def on_draw(self) -> None:
-        """Render"""
+        # Render the scene
         self.clear() # always start with self.clear()
 
         with self.camera.activate():
@@ -118,9 +123,10 @@ class GameView(arcade.View):
             for spinner in self.spinners:
                 spinner.draw()
             self.player.draw()
+            self.boomerang.draw()
 
     def on_update(self, delta_time: float) -> None:
-        """Called once per frame before drawing."""
+        # Called once per frame before drawing
         self.physics_engine.update()
         self.player.on_update(delta_time)
 
@@ -130,6 +136,12 @@ class GameView(arcade.View):
         # ── Spinner movement ────────────────────────────────────────
         for spinner in self.spinners:
             spinner.on_update(delta_time)
+
+        # ── Boomerang update ───────────────────────────────────────
+        px, py = self.player.pos
+        killed = self.boomerang.on_update(delta_time, px, py, self.walls, self.spinners)
+        for s in killed:
+            self.spinners.remove(s)
 
         # ── Camera: dead-zone + world-clamping ──────────────────────
         cam_x, cam_y = self.camera.position
@@ -180,6 +192,11 @@ class GameView(arcade.View):
         if symbol == arcade.key.ESCAPE:
             new_view = GameView(self.map)
             self.window.show_view(new_view)
+            return
+
+        if symbol == arcade.key.D:
+            px, py = self.player.pos
+            self.boomerang.launch(px, py, self.player.facing)
             return
 
         direction = KEY_TO_DIRECTION.get(symbol)

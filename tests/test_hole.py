@@ -1,4 +1,4 @@
-"""Tests for hole mechanics."""
+# Tests for hole mechanics
 
 import arcade
 import math
@@ -18,14 +18,14 @@ def _make_hole_map(width: int, height: int, holes: list[tuple[int, int]],
 
 
 def test_hole_parsed_from_map_string() -> None:
-    """The 'O' character in a map file produces a HOLE cell."""
+    # The 'O' character in a map file produces a HOLE cell
     text = "width: 3\nheight: 3\n---\n   \n O \nP  \n---\n"
     m = load_map_from_string(text)
     assert m.get(1, 1) == GridCell.HOLE
 
 
 def test_player_falls_into_hole(window: arcade.Window) -> None:
-    """Player standing on a hole center should die."""
+    # Player standing on a hole center should die
     # Player starts at (2,1), hole at (2,1) — same position
     m = _make_hole_map(5, 3, [(2, 1)], (2, 1))
     view = GameView(m)
@@ -39,7 +39,7 @@ def test_player_falls_into_hole(window: arcade.Window) -> None:
 
 
 def test_player_walks_between_holes_with_gap(window: arcade.Window) -> None:
-    """Player can walk between two holes separated by one grass cell."""
+    # Player can walk between two holes separated by one grass cell
     # Holes at x=1 and x=3, player walks on x=2 (grass between them)
     # Distance from (2,1) to each hole center = 1 tile = 32px > 16
     m = _make_hole_map(5, 3, [(1, 1), (3, 1)], (2, 1))
@@ -52,7 +52,7 @@ def test_player_walks_between_holes_with_gap(window: arcade.Window) -> None:
 
 
 def test_player_cannot_pass_between_adjacent_holes(window: arcade.Window) -> None:
-    """Player cannot walk between two adjacent holes without falling."""
+    # Player cannot walk between two adjacent holes without falling
     # Holes at x=1 and x=2, player starts at y=0 (safe) and moves up to y=1
     # Midpoint between hole centers at x=1.5 is 0.5 * 32 = 16px from each — exactly ≤ 16
     m = _make_hole_map(5, 3, [(1, 1), (2, 1)], (1, 0))
@@ -73,7 +73,7 @@ def test_player_cannot_pass_between_adjacent_holes(window: arcade.Window) -> Non
 
 
 def test_hole_distance_just_outside(window: arcade.Window) -> None:
-    """Player at distance > 16 from hole center should survive."""
+    # Player at distance > 16 from hole center should survive
     m = _make_hole_map(5, 3, [(2, 1)], (0, 0))
     view = GameView(m)
     window.show_view(view)
@@ -89,7 +89,7 @@ def test_hole_distance_just_outside(window: arcade.Window) -> None:
 
 
 def test_hole_distance_exactly_16(window: arcade.Window) -> None:
-    """Player at exactly 16px from hole center should fall."""
+    # Player at exactly 16px from hole center should fall
     m = _make_hole_map(5, 3, [(2, 1)], (0, 0))
     view = GameView(m)
     window.show_view(view)

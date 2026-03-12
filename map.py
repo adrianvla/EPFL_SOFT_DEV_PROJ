@@ -65,15 +65,11 @@ _CHAR_TO_CELL: dict[str, GridCell] = {
     "s": GridCell.SPINNER_H,
     "S": GridCell.SPINNER_V,
     "O": GridCell.HOLE,
-    "P": GridCell.GRASS,  # player start is grass underneath
+    "P": GridCell.GRASS,  # player start is grass underneath, so we had to work around a bit
 }
 
 
-def load_map_from_string(text: str) -> Map:
-    """Parse a map from a string in the map file format.
-
-    Raises InvalidMapFileException on any format error.
-    """
+def load_map_from_string(text: str) -> Map: #this does what it says it does
     lines = text.split("\n")
     idx = 0
 
@@ -175,7 +171,7 @@ def load_map_from_file(path: str) -> Map:
 
 
 def _build_decouverte() -> Map:
-    """Build the hard-coded map 40×20"""
+    # Build the hard-coded map 40×20
     w, h = 40, 20
     grid: list[list[GridCell]] = [
         [GridCell.GRASS] * w for _ in range(h)
@@ -206,17 +202,7 @@ MAP_DECOUVERTE: Final[Map] = _build_decouverte()
 def compute_spinner_limits(
     map: Map, x: int, y: int, horizontal: bool
 ) -> tuple[int, int]:
-    """Compute the movement limits for a spinner at grid position (x, y).
-
-    For a horizontal spinner, returns (left_x, right_x) in grid coordinates:
-    the spinner bounces between these two columns (inclusive).
-
-    For a vertical spinner, returns (bottom_y, top_y) in grid coordinates:
-    the spinner bounces between these two rows (inclusive).
-
-    The limits are the nearest non-BUSH cells before hitting a bush (or the
-    map edge) in each direction.
-    """
+    # so this just scans to the nearest obstacle to determine the positions along X or Y where the spinner can move
     if horizontal:
         # Scan left for the nearest bush or map edge
         left = x

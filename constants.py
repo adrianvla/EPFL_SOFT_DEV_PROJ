@@ -21,3 +21,12 @@ SPINNER_SPEED = 3
 
 HOLE_FALL_DISTANCE = 16
 """Maximum distance (in pixels) from a hole center at which the player falls."""
+
+BOOMERANG_SPEED = 8
+"""Speed of the boomerang, in pixels per frame."""
+
+BOOMERANG_MAX_RANGE = 8 * TILE_SIZE
+"""Maximum distance the boomerang can travel (8 cells)."""
+
+BOOMERANG_RETURN_THRESHOLD = 8
+"""Distance in pixels at which the boomerang is considered returned to player."""

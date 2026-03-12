@@ -3,110 +3,119 @@
 # Overview
 How does the project's import system work? What is the file structure?
 ---
-The project uses a flat file structure where all source files (`main.py`, `gameview.py`, `textures.py`, `constants.py`) live at the root of the project. Python imports use simple `from module import *` statements to share constants, textures and classes between files. There is no package hierarchy; every module can be imported directly by name.
+The project uses a flat file structure: all source files live at the root (`main.py`, `gameview.py`, `player.py`, `map.py`, `spinner.py`, `crystal.py`, `hole.py`, `boomerang.py`, `direction.py`, `textures.py`, `constants.py`, `utils.py`). Each game entity (player, spinner, crystal, hole, boomerang) has its own module. Imports use `from module import *` for constants and textures, and explicit imports for classes.
 
 # main.py
 How is the window opened? How is the game launched?
 ---
-This file is the entry point of the game. It creates the game window and launches the main game loop.
-### main()
-This procedure creates an `arcade.Window` with the maximum window dimensions and title defined in `constants.py`. It then creates a `GameView` instance (which builds the entire game world internally) and installs it in the window with `window.show_view`. Finally, `arcade.run()` starts the main game loop, which calls `on_update` and `on_draw` roughly 60 times per second.
+This is the entry point. It reads a map file path from `sys.argv[1]` (defaulting to `maps/map1.txt`), parses it with `load_map_from_file`, creates an `arcade.Window` with the maximum dimensions from `constants.py`, builds a `GameView` from the parsed map, installs it with `window.show_view`, and calls `arcade.run()` to start the game loop.
 
 # textures.py
 What is a texture? How do we load textures and animations?
 ---
-This file handles loading _textures_ and _animations_ for the game. A _texture_ is basically an image applied to a sprite.
-`ORIG_TILE_SIZE = (16, 16)` sets the standard size for tiles in pixels.
-### The function _load_grid
-It loads a grid of textures from a spritesheet. In the arguments, we have
-- `file`: path to the spritesheet file;
-- `columns`: number of columns in the grid;
-- `rows`: number of rows in the grid;
-- `tile_size`: size of a single tile in pixels.
-`arcade.load_spritesheet(file)` loads the full image and `get_texture_grid` splits the spritesheet into individual textures based on the grid size. The third argument to `get_texture_grid` is `columns * rows` (the total number of textures to extract).
-It returns a list of textures where the index for (x,y) is (y*columns + x).
-### Loading the overworld tiles
-`_overworld_grid = _load_grid("assets/Top_Down_Adventure_Pack_v.1.0/Overworld_Tileset.png", 18, 13)` loads the main overworld tileset into a grid. It has 18 columns and 13 rows. This variable contains now all tile textures in a single list.
-### Specific textures
-`TEXTURE_GRASS: Final[arcade.Texture] = _overworld_grid[18*1 + 6]`
-`TEXTURE_BUSH: Final[arcade.Texture] = _overworld_grid[18*3 + 5]`
-They pick individual textures from the grid using row and column indices. `Final` means these variables are constants and that they should not change.
-### The function _load_animation_strip
-It loads an animation strip from a line-oriented spritesheet. The arguments are
-- `file`: path to the spritesheet;
-- `frame_count`: number of frames in the animation;
-- `frame_duration`: duration of each frame in milliseconds (default 100 ms);
-- `tile_size`: size of each frame in pixels.
-We use `_load_grid` to split the strip into individual frames, and then we wrap each frame in a `TextureKeyframe` with a duration.
-The function returns a `TextureAnimation` object representing the full animation.
-### Player and Crystal Animations
-We load animated textures for the player and crystals, each animation has 6 frames. These are _constants_ because they are reused throughout the game.
-### Sound
-It loads a sound effect when the player collects a crystal. `Final` indicates that the sound should not change throughout the game.
+This file loads all textures and animations. A texture is an image applied to a sprite. An animation is a sequence of textures played in order.
+### _load_grid
+Loads a grid of textures from a spritesheet. Takes a file path, column count, row count, and optional tile size (default 16×16). Uses `arcade.load_spritesheet` and `get_texture_grid` to split the image. Returns a flat list where grid position `(x, y)` maps to index `y * columns + x`.
+### _load_animation_strip
+Loads animations from a single-row spritesheet. Takes a file path, frame count, optional frame duration (default 100 ms), and optional tile size. Uses `_load_grid` to split frames, wraps each in a `TextureKeyframe`, and returns a `TextureAnimation`.
+### Loaded assets
+- `TEXTURE_GRASS`, `TEXTURE_BUSH`, `TEXTURE_HOLE`: static tiles from the overworld tileset.
+- `ANIMATION_PLAYER_IDLE_{DOWN,UP,LEFT,RIGHT}` and `ANIMATION_PLAYER_RUN_{DOWN,UP,LEFT,RIGHT}`: 6-frame directional player animations.
+- `ANIMATION_CRYSTAL`: 6-frame crystal animation.
+- `ANIMATION_SPINNER`: 3-frame spinner animation.
+- `ANIMATION_BOOMERANG`: 8-frame boomerang animation (25 ms per frame).
+- `SOUND_CRYSTAL_COLLECT`: sound effect for collecting a crystal.
 
 # constants.py
 What constants are defined?
 ---
-We define some constants:
-- `WINDOW_TITLE`: the title displayed on the game window;
-- `SCALE`: the global scale factor (2.0) applied to all textures;
-- `TILE_SIZE`: the size of a tile in pixels after scaling (32);
-- `MAX_WINDOW_WIDTH` / `MAX_WINDOW_HEIGHT`: the maximum window dimensions (14 tiles);
-- `PLAYER_MOVEMENT_SPEED`: the player's speed in pixels per frame;
-- `CAMERA_MARGIN`: how close (in pixels) the player can get to the viewport edge before the camera starts scrolling.
+- `WINDOW_TITLE`: window title ("Adventure").
+- `SCALE`: global texture scale factor (2.0).
+- `TILE_SIZE`: pixel size of a tile after scaling (32).
+- `MAX_WINDOW_WIDTH` / `MAX_WINDOW_HEIGHT`: maximum window size (14 tiles each).
+- `PLAYER_MOVEMENT_SPEED`: player speed in px/frame (4).
+- `CAMERA_MARGIN`: dead-zone margin before camera scrolls (100 px).
+- `SPINNER_SPEED`: spinner speed in px/frame (3).
+- `HOLE_FALL_DISTANCE`: max distance from a hole center that kills the player (16 px).
+- `BOOMERANG_SPEED`: boomerang speed in px/frame (8).
+- `BOOMERANG_MAX_RANGE`: max boomerang travel distance (8 tiles).
+- `BOOMERANG_RETURN_THRESHOLD`: distance at which the boomerang snaps back to the player (8 px).
+
+# direction.py
+How are directions represented?
+---
+`Direction` is an `Enum` with four values: `NORD`, `EST`, `SUD`, `OUEST`. It exposes three properties: `dx` (horizontal delta: +1 for EST, −1 for OUEST, 0 otherwise), `dy` (vertical delta: +1 for NORD, −1 for SUD, 0 otherwise), and `opposite` (the reverse direction). These are used for player movement, facing, and boomerang launch direction.
+
+# player.py
+How does the player work?
+---
+`Player` extends `arcade.TextureAnimationSprite` and manages the player's sprite, movement, facing direction, and animations.
+### Attributes
+- `sprite`: the actual `TextureAnimationSprite` used for rendering and physics.
+- `sprite_list`: contains only `sprite`, used for drawing.
+- `pressed_directions`: a `set[Direction]` of currently held directions.
+- `facing`: the current `Direction` the player faces (default `SUD`).
+### Movement
+`on_direction_press` adds a direction and immediately sets velocity. `on_direction_release` removes the direction and recalculates velocity from remaining held keys. When opposite directions are both held, velocity is preserved (last-pressed wins).
+### Facing and animation
+`_update_facing` picks the facing direction with priority SUD > NORD > OUEST > EST from `pressed_directions`. `_update_animation` switches between `IDLE_ANIMATIONS` and `RUN_ANIMATIONS` (dictionaries mapping `Direction` to `TextureAnimation`) based on whether the sprite is moving.
+
+# spinner.py
+How do spinners work?
+---
+`Spinner` extends `TextureAnimationSprite`. It bounces back and forth along a single axis (horizontal or vertical). At construction, `compute_spinner_limits` (from `map.py`) scans in both directions from the spinner's grid position to find the nearest bushes or map edges, giving boundary limits. In `on_update`, the spinner moves by `SPINNER_SPEED` and reverses direction when it hits a boundary.
+
+# crystal.py
+How do crystals work?
+---
+`Crystal` extends `TextureAnimationSprite`. It has a `collected` flag. When `collect()` is called, it sets the flag and plays `SOUND_CRYSTAL_COLLECT`. Its `draw()` method skips rendering if collected.
+
+# hole.py
+How do holes work?
+---
+`Hole` extends `arcade.Sprite` with the hole texture. It has an `is_player_falling` method that checks Euclidean distance ≤ `HOLE_FALL_DISTANCE` (16 px).
+### compute_hole_danger_zone
+This function precomputes a `set[tuple[int, int]]` of all integer pixel positions within fall distance of any hole. It uses a BFS flood-fill: starting from each hole's center, it explores neighboring pixels and adds those within the radius to the set. This allows O(1) fall detection at runtime by checking `(round(px), round(py)) in hole_danger_zone`.
+
+# boomerang.py
+How does the boomerang work?
+---
+`Boomerang` extends `TextureAnimationSprite`. Its state is tracked by a `BoomerangState` enum: `INACTIVE`, `LAUNCHING`, `RETURNING`.
+- `launch()` starts the boomerang from the player's position in the player's facing direction.
+- In `LAUNCHING` state, the boomerang travels in a straight line. If it hits a wall, a spinner, or reaches max range, it transitions to `RETURNING`.
+- In `RETURNING` state, the boomerang homes toward the player. When close enough (`BOOMERANG_RETURN_THRESHOLD`), it becomes `INACTIVE`.
+- Spinners hit during either phase are returned as a killed list, and `GameView` removes them.
+
+# map.py
+How are maps loaded and represented?
+---
+`GridCell` is an `Enum` with values: `GRASS`, `BUSH`, `CRYSTAL`, `SPINNER_H`, `SPINNER_V`, `HOLE`. `Map` stores width, height, player start position, and a 2D grid of `GridCell` values (indexed by `[y][x]`).
+### load_map_from_string / load_map_from_file
+Parses a text format with `key: value` config lines (width, height), then a `---` separator, then the grid rows (top to bottom), then a closing `---`. Characters: space = grass, `x` = bush, `*` = crystal, `s`/`S` = horizontal/vertical spinner, `O` = hole, `P` = player start. The grid is reversed so that `grid[0]` corresponds to `y=0` (bottom).
+### compute_spinner_limits
+Scans outward from a spinner's position along its axis to find the nearest bush or map edge in each direction, returning `(lo, hi)` grid bounds.
+### MAP_DECOUVERTE
+A hard-coded 40×20 map with border bushes, a few interior bushes, and three crystals.
 
 # gameview.py
 How are sprites managed? When are on_draw and on_update called? How does keyboard input work?
 ---
-This file defines the main game view. It is responsible for:
-- creating all the sprites (ground, walls, crystals, player) in `__init__`;
-- rendering the world each frame;
-- updating the game state (physics, animations, camera, collisions);
-- handling keyboard input for player movement.
-
-All game objects are stored directly as `arcade.SpriteList` attributes on `GameView`. There is no indirection through an entity-component system.
-
-### The function grid_to_pixels
-It converts a grid coordinate to a pixel position. It multiplies by `TILE_SIZE` and adds `TILE_SIZE // 2` to center the sprite within its tile.
-
-## The GameView class
-This class extends `arcade.View` and represents the main game screen.
-
+`GameView` extends `arcade.View` and is the main game screen. It creates all entities from the parsed `Map` in `__init__`.
 ### Attributes
-- `world_width`, `world_height`: the total size of the game world in pixels;
-- `player`: the player sprite, an `arcade.TextureAnimationSprite`;
-- `player_list`: a `SpriteList` containing only the player, used for drawing;
-- `grounds`: a `SpriteList` of grass tiles covering the entire 40×20 grid;
-- `walls`: a `SpriteList` of bush sprites acting as obstacles (including border walls along all four edges of the world);
-- `crystals`: a `SpriteList` of animated crystal sprites that the player can collect;
-- `physics_engine`: an `arcade.PhysicsEngineSimple` that prevents the player from moving through walls;
-- `camera`: an `arcade.camera.Camera2D` used to follow the player;
-- `pressed_keys`: a `set[int]` tracking which keys are currently held down.
-
-### Constructor (__init__)
-It initializes all sprites and sprite lists. The ground is a 40×20 grid of grass tiles. Bushes are placed at specific positions and along all four borders of the world. Crystals are placed at three positions. The player is created as a `TextureAnimationSprite` at grid position (2, 2). The physics engine is set up with the player sprite and the walls sprite list. All sprite lists for static objects use `use_spatial_hash=True` for better performance.
-
-### The method on_show_view
-It is called automatically when the view is shown. It adjusts the window size to fit the world or the maximum allowed size, whichever is smaller.
-
+- `grounds`, `walls`: `SpriteList` objects for grass and bush tiles.
+- `crystals`, `holes`, `spinners`: `list` objects of their respective entity classes.
+- `hole_danger_zone`: precomputed `set` for O(1) fall detection.
+- `player`: a `Player` instance.
+- `boomerang`: a `Boomerang` instance.
+- `physics_engine`: `PhysicsEngineSimple` preventing the player from walking through walls.
+- `camera`: `Camera2D` for viewport scrolling.
 ### on_draw
-It is called roughly 60 times per second by Arcade. It clears the screen, activates the camera, and draws all sprite lists in order: grounds, walls, crystals, then the player.
-
+Clears the screen, activates the camera, and draws all layers in order: grounds, walls, holes, crystals, spinners, player, boomerang.
 ### on_update
-It is called once per frame before `on_draw`. It performs the following steps:
-1. **Physics**: calls `self.physics_engine.update()` which moves the player according to `change_x`/`change_y` while preventing movement through walls.
-2. **Animations**: updates the player animation and crystal animations.
-3. **Camera tracking**: uses a dead-zone approach where the camera only moves when the player gets closer than `CAMERA_MARGIN` pixels to the viewport edge. The camera is clamped so it never shows outside the world boundaries.
-4. **Crystal collision**: uses `arcade.check_for_collision_with_list` to detect if the player overlaps any crystals. Collected crystals are removed from all sprite lists and a sound is played.
+Called once per frame. Updates physics, player, crystals, spinners, and boomerang. Handles camera dead-zone scrolling and clamping. Detects crystal collision (collect + remove), spinner collision (restart), and hole collision via the precomputed danger zone (restart).
+### Keyboard input
+`KEY_TO_DIRECTION` maps arcade key constants to `Direction` values. `on_key_press` delegates to `player.on_direction_press`, or launches the boomerang on `D`, or resets on `Escape`. `on_key_release` delegates to `player.on_direction_release`.
 
-### The method _update_movement
-It derives the player's velocity from the set of currently pressed keys. Horizontal and vertical axes are handled independently. If both opposing keys are held (e.g. LEFT and RIGHT), the current velocity is preserved, meaning the last key pressed via `on_key_press` effectively wins.
-
-### The method on_key_press
-It is called by Arcade when a key is pressed. It adds the key to `pressed_keys` and immediately sets the player's velocity using a `match` statement, so the most recently pressed direction always wins. Pressing Escape resets the game by creating a new `GameView` and showing it.
-
-### The method on_key_release
-It is called by Arcade when a key is released. It removes the key from `pressed_keys` and calls `_update_movement` to recalculate the velocity based on the remaining held keys.
 
 
 
@@ -118,3 +127,7 @@ Pour bouger le joueur on passe aux méthodes juste la direction, on n'a pas beso
 pas une question mais: on a fait des Spinners et des Crystaux des classes à eux-mêmes, et donc on les draw itérativement, comme on en a peu ce n'est pas grave, pour un compromis de plus de flexibilité.
 
 pour calculer en O(1) les trous, on a utilisé un algorithme flood-fill: donc en gros on fait un BFS avec un queue et on increase à chaque fois plus on s'éloigne du trou, pour build la map des trous. Donc après on peut la query en O(1) et c super !!! (generally this approach is called SDF, signed distance field, mais ici il est unsigned distance field)
+
+Comment gérez-vous les 3 états du boomerang ?: pour l'état du boomerang on a utilisé un enum aussi
+Avez-vous défini une classe séparée pour gérer le boomerang, et si oui, étend-elle une classe de sprite ? Pourquoi ? On a fait une classe séparée pour le boomerang pour plus de flexibilité, elle étend une sprite qui peut s'animer. Par plus de flex. on veut dire pour qu'un boomerang puisse avoir sa propre position. 
+

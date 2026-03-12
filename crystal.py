@@ -6,7 +6,7 @@ from utils import grid_to_pixels
 
 
 class Crystal(arcade.TextureAnimationSprite):
-    """A collectible crystal item."""
+    # A collectible crystal item
 
     def __init__(self, x: int, y: int, scale: float) -> None:
         super().__init__(animation=ANIMATION_CRYSTAL, scale=scale)

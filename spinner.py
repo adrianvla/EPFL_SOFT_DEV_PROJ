@@ -7,7 +7,7 @@ from utils import grid_to_pixels
 
 
 class Spinner(arcade.TextureAnimationSprite):
-    """An enemy that bounces back and forth along one axis."""
+    # An enemy that bounces back and forth along one axis
 
     def __init__(self, x: int, y: int, horizontal: bool, map: Map, scale: float) -> None:
         super().__init__(animation=ANIMATION_SPINNER, scale=scale)

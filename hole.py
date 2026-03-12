@@ -9,7 +9,7 @@ from utils import grid_to_pixels
 
 
 class Hole(arcade.Sprite):
-    """A hole in the ground. The player falls if they get too close."""
+    # A hole in the ground — the player falls if they get too close
 
     def __init__(self, x: int, y: int, scale: float) -> None:
         super().__init__(TEXTURE_HOLE, scale=scale)
