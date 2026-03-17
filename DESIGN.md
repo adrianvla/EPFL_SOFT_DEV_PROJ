@@ -69,6 +69,13 @@ How do spinners work?
 How do crystals work?
 ---
 `Crystal` extends `TextureAnimationSprite`. It has a `collected` flag. When `collect()` is called, it sets the flag and plays `SOUND_CRYSTAL_COLLECT`. Its `draw()` method skips rendering if collected.
+---
+### on_update
+This method is called every frame to make the crystal animate.
+### collect
+When a crystal is collected by the player, a sound is emitted.
+### draw
+It draws the crystal only if it has not been collected.
 
 # hole.py
 How do holes work?
@@ -76,6 +83,14 @@ How do holes work?
 `Hole` extends `arcade.Sprite` with the hole texture. It has an `is_player_falling` method that checks Euclidean distance ≤ `HOLE_FALL_DISTANCE` (16 px).
 ### compute_hole_danger_zone
 This function precomputes a `set[tuple[int, int]]` of all integer pixel positions within fall distance of any hole. It uses a BFS flood-fill: starting from each hole's center, it explores neighboring pixels and adds those within the radius to the set. This allows O(1) fall detection at runtime by checking `(round(px), round(py)) in hole_danger_zone`.
+---
+### is_player_falling
+It retung `True` if the player is inside of the danger radius.
+### draw
+It always draws the holes.
+### comupte_hole_danger_zone
+It computes all positions where the player should fall and for each hole, we mark all dangerous positions. To do that, we start at the center of each hole and we "spread" outward in all direction and we stop when the distance exceeds radius. We then mark all valid postions as dangerous.
+
 
 # boomerang.py
 How does the boomerang work?
@@ -85,6 +100,18 @@ How does the boomerang work?
 - In `LAUNCHING` state, the boomerang travels in a straight line. If it hits a wall, a spinner, or reaches max range, it transitions to `RETURNING`.
 - In `RETURNING` state, the boomerang homes toward the player. When close enough (`BOOMERANG_RETURN_THRESHOLD`), it becomes `INACTIVE`.
 - Spinners hit during either phase are returned as a killed list, and `GameView` removes them.
+---
+### launch
+We first prevent prevent relaunching if the boomerang is already active. Then we set the starting position (the player's position) and we convert the direction into the movement speed. We reset the distance and the boomerang start moving forward.
+### on_update
+This method is called every frame.
+First, if the boomerang is not moving, we do nothing.
+If it is active, then we move the boomerang and we track the distance while checking if if hits any wall.
+When it hits something, we add it into the corresponding list.
+If the boomerang hits something, hits a wall or reaches its maximum range, then it comes back only if the distance between the boomerang and the player is not too large. Of course, when the boomerang comes back it can kill something, in that case we add this thing in the corresponding list.
+In the end, the method returns the list of elements that the boomerang killed.
+### draw
+This method allows to draw the boomerang, only when it is active (which makes sense).
 
 # map.py
 How are maps loaded and represented?
@@ -115,6 +142,21 @@ Clears the screen, activates the camera, and draws all layers in order: grounds,
 Called once per frame. Updates physics, player, crystals, spinners, and boomerang. Handles camera dead-zone scrolling and clamping. Detects crystal collision (collect + remove), spinner collision (restart), and hole collision via the precomputed danger zone (restart).
 ### Keyboard input
 `KEY_TO_DIRECTION` maps arcade key constants to `Direction` values. `on_key_press` delegates to `player.on_direction_press`, or launches the boomerang on `D`, or resets on `Escape`. `on_key_release` delegates to `player.on_direction_release`.
+---
+### on_show_view
+It addjusts window size to world.
+### on_draw
+First we clear the screen and we draw the background first, then the entities and the player and the boomerang (in this order).
+### on_update
+We update movement, crystals, spinners, etc.
+Then we create a so-called _dead-zone camera_: the camera moves only if player is near screen edge. _For example, if the player is too close to the left, the we move the camera._
+We also prevent the camera from showing outside the map.
+We then detect any crystal collision.
+If the player dies or falls, then we restart the game.
+### on_key_press
+If we press the _espace_ button, we restart the game.
+If we press the _D_ button, a boomerang is released.
+If we press a direction button, the player moves in that direction.
 
 
 
