@@ -1,6 +1,7 @@
 from typing import Final
 import arcade
 
+from bat import Bat
 from boomerang import Boomerang
 from constants import (
     CAMERA_MARGIN,
@@ -52,6 +53,7 @@ class GameView(arcade.View):
     physics_engine: Final[arcade.PhysicsEngineSimple]
     camera: Final[arcade.camera.Camera2D]
     loadout: Final[Loadout]
+    score: int
 
     def __init__(self, game_map: Map) -> None:
         super().__init__()
@@ -94,6 +96,9 @@ class GameView(arcade.View):
                 elif cell == GridCell.HOLE:
                     hole = Hole(x, y, SCALE)
                     self.holes.append(hole)
+                elif cell == GridCell.BAT:
+                    bat = Bat(x, y, SCALE)
+                    self.enemies.append(bat)
 
         self.hole_danger_zone = compute_hole_danger_zone(self.holes)
 
@@ -102,6 +107,7 @@ class GameView(arcade.View):
         self.camera = arcade.camera.Camera2D()
 
         self.loadout = Loadout([Boomerang(), Sword()])
+        self.score = 0
 
     def on_show_view(self) -> None:
         self.window.width = min(MAX_WINDOW_WIDTH, self.world_width)
@@ -128,7 +134,7 @@ class GameView(arcade.View):
         self._draw_hud()
 
     def _draw_hud(self) -> None:
-        """Draw the active weapon icon."""
+        """Draw the active weapon icon and score."""
         box_size = 16 * HUD_ICON_SCALE
         x = HUD_ICON_MARGIN + box_size / 2
         y = self.window.height - HUD_ICON_MARGIN - box_size / 2
@@ -143,6 +149,15 @@ class GameView(arcade.View):
                 icon_size,
                 icon_size,
             ),
+        )
+
+        arcade.draw_text(
+            f"Score: {self.score}",
+            HUD_ICON_MARGIN,
+            HUD_ICON_MARGIN,
+            arcade.color.WHITE,
+            font_size=14,
+            bold=True,
         )
 
     def on_update(self, delta_time: float) -> None:
@@ -167,6 +182,7 @@ class GameView(arcade.View):
             self.enemies.remove(s)
         for c in collected:
             self.crystals.remove(c)
+            self.score += 1
 
         # ── Camera: dead-zone + world-clamping ──────────────────────
         cam_x, cam_y = self.camera.position
@@ -202,6 +218,7 @@ class GameView(arcade.View):
             ):
                 crystal.collect()
                 self.crystals.remove(crystal)
+                self.score += 1
 
         # ── Enemy collision detection (player dies) ────────────────
         if any(arcade.check_for_collision(self.player.sprite, s) for s in self.enemies):

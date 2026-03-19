@@ -188,3 +188,10 @@ Oui, on n'a qu'à rajouter une 3eme classe pour une 3eme arme, puis de la regist
 On a du faire le collision detection de l'épée en utilisant arcade.hitbox.algo_bounding_box, donc son bounding box, car le sprite de l'épée avait trop de pixels transparents, donc on n'arrivait pas à tuer des ennemis. En utilisant le bounding box de l'épée cela a fixé le problème.
 
 Since we're gonna add another enemy, we have refactored every spinner to now be an Enemy, and the Enemy is now an abstract base class that extends the arcade animated sprite. We have done this for more flexibility, to add more enemies, and to have a shared type for all enemies.
+Comment gérez-vous le fait que vous avez maintenant deux types de monstres, avec des comportements différents ?  on a répondu 1 ligne plus haut
+Pensez-vous que vous pourriez ajouter un troisième monstre sans tout refaire ? Oui, juste une autre classe montre_3 qui extend Enemy et ce serait bon.
+
+On a utilisé une nouvelle classe Boundary pour tester le bord virtuel de la chauve souris, pour qu'elle vole dans une zone. En gros c'est une zone de contrainte. la boundary est encore une fois une ABC, et la chauve souris utilise une CircularBoundary, donc une zone circulaire.
+Pour plus de flexibilité, on a créé une classe AngledDirection qui est une direction qui n'est pas que Nord Sud Est Ouest, mais marche avec les angles. Ceci est une autre classe, mais utilisée par la chauve souris pour le mouvement.
+
+Il y avait un problème avec la hitbox de l'épée qui était calculée que au 1er frame -> que celle du joueur, donc on l'update à chaque frame.

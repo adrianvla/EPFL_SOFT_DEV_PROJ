@@ -100,45 +100,46 @@ ANIMATION_SPINNER: Final[arcade.TextureAnimation] = _load_animation_strip(
     3,
 )
 
+ANIMATION_BAT: Final[arcade.TextureAnimation] = _load_animation_strip(
+    "assets/Top_Down_Adventure_Pack_v.1.0/Enemies_Sprites/Pinkbat_Sprites/pinkbat_idle_left_anim_strip_5.png",
+    5,
+)
+
 ANIMATION_BOOMERANG: Final[arcade.TextureAnimation] = _load_animation_strip(
     "assets/provided/boomerang-sheet.png", 8, frame_duration=25
 )
 
 _CHAR_SPRITES = "assets/Top_Down_Adventure_Pack_v.1.0/Char_Sprites"
 
-_SWORD_HB = arcade.hitbox.algo_bounding_box #we had to do this because the sword had too many transparent pixels, see DESIGN.md
-
 ANIMATION_SWORD_DOWN: Final[arcade.TextureAnimation] = _load_animation_strip(
-    f"{_CHAR_SPRITES}/char_attack_down_anim_strip_6.png",
+    f"{_CHAR_SPRITES}/char_attack48_down_anim_strip_6.png",
     6,
     frame_duration=50,
-    tile_size=(48, 32),
-    hit_box_algorithm=_SWORD_HB,
+    tile_size=(48, 48),
 )
 ANIMATION_SWORD_UP: Final[arcade.TextureAnimation] = _load_animation_strip(
-    f"{_CHAR_SPRITES}/char_attack_up_anim_strip_6.png",
+    f"{_CHAR_SPRITES}/char_attack48_up_anim_strip_6.png",
     6,
     frame_duration=50,
-    tile_size=(48, 32),
-    hit_box_algorithm=_SWORD_HB,
+    tile_size=(48, 48),
 )
 ANIMATION_SWORD_LEFT: Final[arcade.TextureAnimation] = _load_animation_strip(
-    f"{_CHAR_SPRITES}/char_attack_left_anim_strip_6.png",
+    f"{_CHAR_SPRITES}/char_attack48_left_anim_strip_6.png",
     6,
     frame_duration=50,
-    tile_size=(32, 48),
-    hit_box_algorithm=_SWORD_HB,
+    tile_size=(48, 48),
 )
 ANIMATION_SWORD_RIGHT: Final[arcade.TextureAnimation] = _load_animation_strip(
-    f"{_CHAR_SPRITES}/char_attack_right_anim_strip_6.png",
+    f"{_CHAR_SPRITES}/char_attack48_right_anim_strip_6.png",
     6,
     frame_duration=50,
-    tile_size=(32, 48),
-    hit_box_algorithm=_SWORD_HB,
+    tile_size=(48, 48),
 )
 
 TEXTURE_ICON_BOOMERANG: Final[arcade.Texture] = ANIMATION_BOOMERANG.keyframes[0].texture
-TEXTURE_ICON_SWORD: Final[arcade.Texture] = ANIMATION_SWORD_DOWN.keyframes[3].texture # chose texture number 3 cuz it shows clearly the player swinging the sword, exactly what we want
+TEXTURE_ICON_SWORD: Final[arcade.Texture] = ANIMATION_SWORD_DOWN.keyframes[
+    3
+].texture  # chose texture number 3 cuz it shows clearly the player swinging the sword, exactly what we want
 
 # Sounds
 

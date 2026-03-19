@@ -42,3 +42,12 @@ SWORD_FRAME_DURATION_MS = 50
 
 SWORD_TOTAL_DURATION = SWORD_FRAME_COUNT * SWORD_FRAME_DURATION_MS / 1000.0
 """Total sword swing duration in seconds (6 * 50ms = 0.3s)."""
+
+BAT_SPEED = 2
+"""Speed of bats, in pixels per frame."""
+
+BAT_BOUNDARY_RADIUS = 5 * TILE_SIZE
+"""Radius (in pixels) of the bat's circular flight zone (5 tiles)."""
+
+BAT_CHANGE_DIRECTION_PROBABILITY = 0.05
+"""Probability of the bat changing direction after each frame."""

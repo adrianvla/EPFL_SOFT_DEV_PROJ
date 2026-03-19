@@ -9,6 +9,7 @@ class GridCell(Enum):
     SPINNER_H = "spinner_h"
     SPINNER_V = "spinner_v"
     HOLE = "hole"
+    BAT = "bat"
 
 
 class InvalidMapFileException(Exception):
@@ -69,6 +70,7 @@ _CHAR_TO_CELL: dict[str, GridCell] = {
     "s": GridCell.SPINNER_H,
     "S": GridCell.SPINNER_V,
     "O": GridCell.HOLE,
+    "v": GridCell.BAT,
     "P": GridCell.GRASS,  # player start is grass underneath
 }
 

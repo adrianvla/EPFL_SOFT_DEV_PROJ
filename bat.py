@@ -1,0 +1,51 @@
+import random
+from typing import Final
+
+import math
+
+from boundary import Boundary, CircleBoundary
+from constants import BAT_BOUNDARY_RADIUS, BAT_SPEED, BAT_CHANGE_DIRECTION_PROBABILITY
+from direction import AngledDirection
+from enemy import Enemy
+from textures import ANIMATION_BAT
+from utils import grid_to_pixels
+
+
+class Bat(Enemy):
+    """A bat. Irregular movement, uses random."""
+
+    position: tuple[int, int]
+    boundary: Final[Boundary]
+    direction: AngledDirection
+    _rng: random.Random
+
+    def __init__(
+        self, x: int, y: int, scale: float, rng: random.Random | None = None
+    ) -> None:
+        super().__init__(animation=ANIMATION_BAT, scale=scale)
+
+        px = grid_to_pixels(x)
+        py = grid_to_pixels(y)
+        self.position = (px, py)
+
+        self.boundary: Boundary = CircleBoundary(px, py, BAT_BOUNDARY_RADIUS)
+        self.direction = AngledDirection(0.0)  # starts heading east
+        self._rng = rng if rng is not None else random.Random()
+
+    def on_update(self, delta_time: float) -> None:
+        self.update_animation(delta_time)
+
+        # --- STUB: replace with proper erratic movement ---
+        next_x = float(self.center_x) + self.direction.dx * BAT_SPEED
+        next_y = float(self.center_y) + self.direction.dy * BAT_SPEED
+
+        if not self.boundary.contains(next_x, next_y):
+            self.direction = self.direction.opposite
+            next_x = float(self.center_x) + self.direction.dx * BAT_SPEED
+            next_y = float(self.center_y) + self.direction.dy * BAT_SPEED
+
+        if self._rng.random() < BAT_CHANGE_DIRECTION_PROBABILITY:
+            self.direction += self._rng.gauss(mu=0.0, sigma=math.pi / 12.0)
+
+        self.center_x = next_x
+        self.center_y = next_y
