@@ -209,7 +209,7 @@ Pour bouger le joueur on passe aux méthodes juste la direction, on n'a pas beso
 
 pas une question mais: on a fait des Spinners et des Crystaux des classes à eux-mêmes, et donc on les draw itérativement, comme on en a peu ce n'est pas grave, pour un compromis de plus de flexibilité.
 
-pour calculer en O(1) les trous, on a utilisé un algorithme flood-fill: donc en gros on fait un BFS avec un queue et on increase à chaque fois plus on s'éloigne du trou, pour build la map des trous. Donc après on peut la query en O(1) et c super !!! (generally this approach is called SDF, signed distance field, mais ici il est unsigned distance field)
+pour calculer en O(1) les trous, on a utilisé un algorithme flood-fill: donc en gros on fait un BFS avec un queue et on increase à chaque fois plus on s'éloigne du trou, pour build la map des trous. Donc après on peut query le set de coordonnees qui sont dangereux en O(1) et c super !!! (generally this approach is called SDF, signed distance field, mais ici il est juste un set, mais l'algorithme ressemble bcp)
 
 Comment gérez-vous les 3 états du boomerang ?: pour l'état du boomerang on a utilisé un enum aussi
 Avez-vous défini une classe séparée pour gérer le boomerang, et si oui, étend-elle une classe de sprite ? Pourquoi ? On a fait une classe séparée pour le boomerang pour plus de flexibilité, elle étend une sprite qui peut s'animer. Par plus de flex. on veut dire pour qu'un boomerang puisse avoir sa propre position. 
