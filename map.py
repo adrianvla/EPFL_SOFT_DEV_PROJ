@@ -16,6 +16,8 @@ class InvalidMapFileException(Exception):
 
 
 class Map:
+    """Immutable representation of a parsed game map."""
+
     _width: Final[int]
     _height: Final[int]
     _player_start_x: Final[int]
@@ -34,7 +36,7 @@ class Map:
         self._height = height
         self._player_start_x = player_start_x
         self._player_start_y = player_start_y
-        self._grid = [row[:] for row in grid] #copy
+        self._grid = [row[:] for row in grid]
 
     @property
     def width(self) -> int:
@@ -54,7 +56,9 @@ class Map:
 
     def get(self, x: int, y: int) -> GridCell:
         if x < 0 or x >= self._width or y < 0 or y >= self._height:
-            raise IndexError(f"Grid coordinates ({x}, {y}) out of bounds for {self._width}x{self._height} map")
+            raise IndexError(
+                f"Grid coordinates ({x}, {y}) out of bounds for {self._width}x{self._height} map"
+            )
         return self._grid[y][x]
 
 
@@ -65,11 +69,12 @@ _CHAR_TO_CELL: dict[str, GridCell] = {
     "s": GridCell.SPINNER_H,
     "S": GridCell.SPINNER_V,
     "O": GridCell.HOLE,
-    "P": GridCell.GRASS,  # player start is grass underneath, so we had to work around a bit
+    "P": GridCell.GRASS,  # player start is grass underneath
 }
 
 
-def load_map_from_string(text: str) -> Map: #this does what it says it does
+def load_map_from_string(text: str) -> Map:
+    """Parse a map from a text string with key-value header and ASCII grid."""
     lines = text.split("\n")
     idx = 0
 
@@ -83,9 +88,11 @@ def load_map_from_string(text: str) -> Map: #this does what it says it does
             break
         if ":" not in line:
             raise InvalidMapFileException(f"Invalid config line: '{line}'")
-        key, _, value = line.partition(": ")
-        if _ != ": ":
-            raise InvalidMapFileException(f"Invalid config format (expected 'key: value'): '{line}'")
+        key, sep, value = line.partition(": ")
+        if sep != ": ":
+            raise InvalidMapFileException(
+                f"Invalid config format (expected 'key: value'): '{line}'"
+            )
         config[key] = value
 
     if not found_separator:
@@ -98,12 +105,12 @@ def load_map_from_string(text: str) -> Map: #this does what it says it does
 
     try:
         w = int(config["width"])
-    except ValueError:
-        raise InvalidMapFileException(f"Invalid width: '{config['width']}'")
+    except ValueError as e:
+        raise InvalidMapFileException(f"Invalid width: '{config['width']}'") from e
     try:
         h = int(config["height"])
-    except ValueError:
-        raise InvalidMapFileException(f"Invalid height: '{config['height']}'")
+    except ValueError as e:
+        raise InvalidMapFileException(f"Invalid height: '{config['height']}'") from e
 
     if w <= 0:
         raise InvalidMapFileException(f"Width must be strictly positive, got {w}")
@@ -149,7 +156,9 @@ def load_map_from_string(text: str) -> Map: #this does what it says it does
                 raise InvalidMapFileException(f"Unknown character '{ch}' at ({x}, {y})")
             if ch == "P":
                 if player_x is not None:
-                    raise InvalidMapFileException("Multiple player start positions found")
+                    raise InvalidMapFileException(
+                        "Multiple player start positions found"
+                    )
                 player_x = x
                 player_y = y
             row.append(_CHAR_TO_CELL[ch])
@@ -170,67 +179,37 @@ def load_map_from_file(path: str) -> Map:
         return load_map_from_string(f.read())
 
 
-def _build_decouverte() -> Map:
-    # Build the hard-coded map 40×20
-    w, h = 40, 20
-    grid: list[list[GridCell]] = [
-        [GridCell.GRASS] * w for _ in range(h)
-    ]
-
-    # Border bushes
-    for x in range(w):
-        grid[0][x] = GridCell.BUSH
-        grid[h - 1][x] = GridCell.BUSH
-    for y in range(1, h - 1):
-        grid[y][0] = GridCell.BUSH
-        grid[y][w - 1] = GridCell.BUSH
-
-    # Interior bushes
-    for bx, by in [(3, 6), (7, 2), (2, 10), (3, 8)]:
-        grid[by][bx] = GridCell.BUSH
-
-    # Crystals
-    for cx, cy in [(5, 2), (6, 5), (3, 5)]:
-        grid[cy][cx] = GridCell.CRYSTAL
-
-    return Map(w, h, 2, 2, grid)
-
-
-MAP_DECOUVERTE: Final[Map] = _build_decouverte()
-
-
 def compute_spinner_limits(
-    map: Map, x: int, y: int, horizontal: bool
+    game_map: Map, x: int, y: int, horizontal: bool
 ) -> tuple[int, int]:
-    # so this just scans to the nearest obstacle to determine the positions along X or Y where the spinner can move
+    """Scan outward from (x, y) to find the nearest bush or map edge in each direction.
+
+    Returns (lo, hi) grid coordinates for the spinner's movement range.
+    """
     if horizontal:
-        # Scan left for the nearest bush or map edge
         left = x
         for lx in range(x - 1, -1, -1):
-            if map.get(lx, y) == GridCell.BUSH:
+            if game_map.get(lx, y) == GridCell.BUSH:
                 break
             left = lx
 
-        # Scan right for the nearest bush or map edge
         right = x
-        for rx in range(x + 1, map.width):
-            if map.get(rx, y) == GridCell.BUSH:
+        for rx in range(x + 1, game_map.width):
+            if game_map.get(rx, y) == GridCell.BUSH:
                 break
             right = rx
 
         return (left, right)
     else:
-        # Scan down for the nearest bush or map edge
         bottom = y
         for by in range(y - 1, -1, -1):
-            if map.get(x, by) == GridCell.BUSH:
+            if game_map.get(x, by) == GridCell.BUSH:
                 break
             bottom = by
 
-        # Scan up for the nearest bush or map edge
         top = y
-        for ty in range(y + 1, map.height):
-            if map.get(x, ty) == GridCell.BUSH:
+        for ty in range(y + 1, game_map.height):
+            if game_map.get(x, ty) == GridCell.BUSH:
                 break
             top = ty
 

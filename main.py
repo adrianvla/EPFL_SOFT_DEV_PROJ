@@ -1,11 +1,12 @@
 import sys
 import arcade
 
-from constants import *
+from constants import MAX_WINDOW_HEIGHT, MAX_WINDOW_WIDTH, WINDOW_TITLE
 from gameview import GameView
 from map import InvalidMapFileException, load_map_from_file
 
 DEFAULT_MAP_PATH = "maps/map1.txt"
+
 
 def main() -> None:
     map_path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_MAP_PATH
@@ -23,6 +24,7 @@ def main() -> None:
     game_view = GameView(game_map)
     window.show_view(game_view)
     arcade.run()
+
 
 if __name__ == "__main__":
     main()

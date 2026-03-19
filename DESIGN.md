@@ -173,3 +173,11 @@ pour calculer en O(1) les trous, on a utilisé un algorithme flood-fill: donc en
 Comment gérez-vous les 3 états du boomerang ?: pour l'état du boomerang on a utilisé un enum aussi
 Avez-vous défini une classe séparée pour gérer le boomerang, et si oui, étend-elle une classe de sprite ? Pourquoi ? On a fait une classe séparée pour le boomerang pour plus de flexibilité, elle étend une sprite qui peut s'animer. Par plus de flex. on veut dire pour qu'un boomerang puisse avoir sa propre position. 
 
+### Week 5
+Comment gérez-vous le fait que vous avez maintenant deux types d’armes, avec des comportements différents ?
+On a créé une abstract base class pour une weapon. On a utilisé ça et pas juste une classe normale avec des fonctions qui si ne sont pas overriden ils raisent une NotImplementedError, mais cela revient au même. On aurait pu faire de la manière avec le raise.
+Puis on a inherit cette classe pour les deux armes. On a utilisé une classe pour le Loadout du joueur, qui s'occupe du changement des armes et d'appliquer les bonnes méthodes à l'arme utilisée sur le moment.
+Pensez-vous que vous pourriez ajouter une troisième arme sans tout refaire ?
+Oui, on n'a qu'à rajouter une 3eme classe pour une 3eme arme, puis de la register dans ActiveWeapon, et puis dans la ligne `self.loadout = Loadout([Boomerang(), Sword(), notre_3eme_arme()])` de gameview.py.
+
+On a du faire le collision detection de l'épée en utilisant arcade.hitbox.algo_bounding_box, donc son bounding box, car le sprite de l'épée avait trop de pixels transparents, donc on n'arrivait pas à tuer des ennemis. En utilisant le bounding box de l'épée cela a fixé le problème.

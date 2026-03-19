@@ -4,7 +4,10 @@ WINDOW_TITLE = "Adventure"
 SCALE = 2.0
 """The global scale for all textures."""
 
-TILE_SIZE = 32
+ORIG_TILE_SIZE = 16
+"""Original tile size in the spritesheet, before scaling."""
+
+TILE_SIZE = int(ORIG_TILE_SIZE * SCALE)
 """After scaling, the size of a tile."""
 
 MAX_WINDOW_WIDTH = 14 * TILE_SIZE
@@ -30,3 +33,12 @@ BOOMERANG_MAX_RANGE = 8 * TILE_SIZE
 
 BOOMERANG_RETURN_THRESHOLD = 8
 """Distance in pixels at which the boomerang is considered returned to player."""
+
+SWORD_FRAME_COUNT = 6
+"""Number of frames in the sword attack animation."""
+
+SWORD_FRAME_DURATION_MS = 50
+"""Duration of each sword animation frame in milliseconds."""
+
+SWORD_TOTAL_DURATION = SWORD_FRAME_COUNT * SWORD_FRAME_DURATION_MS / 1000.0
+"""Total sword swing duration in seconds (6 * 50ms = 0.3s)."""

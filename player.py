@@ -1,11 +1,20 @@
 from typing import Final
 import arcade
-from utils import *
 
-from constants import *
+from constants import PLAYER_MOVEMENT_SPEED, SCALE
 from direction import Direction
 from map import Map
-from textures import *
+from textures import (
+    ANIMATION_PLAYER_IDLE_DOWN,
+    ANIMATION_PLAYER_IDLE_LEFT,
+    ANIMATION_PLAYER_IDLE_RIGHT,
+    ANIMATION_PLAYER_IDLE_UP,
+    ANIMATION_PLAYER_RUN_DOWN,
+    ANIMATION_PLAYER_RUN_LEFT,
+    ANIMATION_PLAYER_RUN_RIGHT,
+    ANIMATION_PLAYER_RUN_UP,
+)
+from utils import grid_to_pixels
 
 IDLE_ANIMATIONS: dict[Direction, arcade.TextureAnimation] = {
     Direction.SUD: ANIMATION_PLAYER_IDLE_DOWN,
@@ -21,7 +30,10 @@ RUN_ANIMATIONS: dict[Direction, arcade.TextureAnimation] = {
     Direction.EST: ANIMATION_PLAYER_RUN_RIGHT,
 }
 
-class Player(arcade.TextureAnimationSprite):
+
+class Player:
+    """The player character, wrapping an animated sprite with input handling."""
+
     sprite: Final[arcade.TextureAnimationSprite]
     sprite_list: Final[arcade.SpriteList[arcade.TextureAnimationSprite]]
     pressed_directions: set[Direction]
@@ -31,13 +43,12 @@ class Player(arcade.TextureAnimationSprite):
     def pos(self) -> tuple[float, float]:
         return (self.sprite.center_x, self.sprite.center_y)
 
-    def __init__(self, map: Map) -> None:
-        super().__init__()
+    def __init__(self, game_map: Map) -> None:
         self.sprite = arcade.TextureAnimationSprite(
             animation=ANIMATION_PLAYER_IDLE_DOWN,
             scale=SCALE,
-            center_x=grid_to_pixels(map.player_start_x),
-            center_y=grid_to_pixels(map.player_start_y),
+            center_x=grid_to_pixels(game_map.player_start_x),
+            center_y=grid_to_pixels(game_map.player_start_y),
         )
         self.sprite_list = arcade.SpriteList()
         self.sprite_list.append(self.sprite)
@@ -68,15 +79,20 @@ class Player(arcade.TextureAnimationSprite):
 
     def on_direction_press(self, direction: Direction) -> None:
         self.pressed_directions.add(direction)
-        self.sprite.change_x = direction.dx * PLAYER_MOVEMENT_SPEED or self.sprite.change_x
-        self.sprite.change_y = direction.dy * PLAYER_MOVEMENT_SPEED or self.sprite.change_y
+        if direction.dx != 0:
+            self.sprite.change_x = direction.dx * PLAYER_MOVEMENT_SPEED
+        if direction.dy != 0:
+            self.sprite.change_y = direction.dy * PLAYER_MOVEMENT_SPEED
 
     def on_direction_release(self, direction: Direction) -> None:
         self.pressed_directions.discard(direction)
         self._update_movement()
 
     def _update_movement(self) -> None:
-        if Direction.EST in self.pressed_directions and Direction.OUEST in self.pressed_directions:
+        if (
+            Direction.EST in self.pressed_directions
+            and Direction.OUEST in self.pressed_directions
+        ):
             pass
         elif Direction.EST in self.pressed_directions:
             self.sprite.change_x = Direction.EST.dx * PLAYER_MOVEMENT_SPEED
@@ -85,8 +101,11 @@ class Player(arcade.TextureAnimationSprite):
         else:
             self.sprite.change_x = 0
 
-        if Direction.NORD in self.pressed_directions and Direction.SUD in self.pressed_directions:
-            pass
+        if (
+            Direction.NORD in self.pressed_directions
+            and Direction.SUD in self.pressed_directions
+        ):
+            pass  # stop the player
         elif Direction.NORD in self.pressed_directions:
             self.sprite.change_y = Direction.NORD.dy * PLAYER_MOVEMENT_SPEED
         elif Direction.SUD in self.pressed_directions:
@@ -97,12 +116,15 @@ class Player(arcade.TextureAnimationSprite):
     @property
     def change_x(self) -> float:
         return self.sprite.change_x
+
     @property
     def change_y(self) -> float:
         return self.sprite.change_y
+
     @change_x.setter
     def change_x(self, value: float) -> None:
         self.sprite.change_x = value
+
     @change_y.setter
     def change_y(self, value: float) -> None:
         self.sprite.change_y = value

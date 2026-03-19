@@ -1,0 +1,89 @@
+import arcade
+
+from constants import SCALE, SWORD_TOTAL_DURATION
+from crystal import Crystal
+from direction import Direction
+from spinner import Spinner
+from textures import (
+    ANIMATION_SWORD_DOWN,
+    ANIMATION_SWORD_LEFT,
+    ANIMATION_SWORD_RIGHT,
+    ANIMATION_SWORD_UP,
+    TEXTURE_ICON_SWORD,
+)
+from weapons import Weapon
+
+SWORD_ANIMATIONS: dict[Direction, arcade.TextureAnimation] = {
+    Direction.SUD: ANIMATION_SWORD_DOWN,
+    Direction.NORD: ANIMATION_SWORD_UP,
+    Direction.OUEST: ANIMATION_SWORD_LEFT,
+    Direction.EST: ANIMATION_SWORD_RIGHT,
+}
+
+
+class Sword(Weapon):
+    _timer: float
+    _active: bool
+
+    def __init__(self) -> None:
+        self._sprite = arcade.TextureAnimationSprite(
+            animation=ANIMATION_SWORD_DOWN, scale=SCALE
+        )
+        self._sprite_list: arcade.SpriteList = arcade.SpriteList()
+        self._sprite_list.append(self._sprite)
+        self._active = False
+        self._timer = 0.0
+
+    @property
+    def is_active(self) -> bool:
+        return self._active
+
+    @property
+    def icon_texture(self) -> arcade.Texture:
+        return TEXTURE_ICON_SWORD
+
+    def use(self, x: float, y: float, direction: Direction) -> None:
+        if self._active:
+            return
+        self._sprite.animation = SWORD_ANIMATIONS[direction]
+        self._sprite.center_x = x
+        self._sprite.center_y = y
+        self._timer = 0.0
+        self._active = True
+
+    def tick(
+        self,
+        delta_time: float,
+        player_x: float,
+        player_y: float,
+        walls: arcade.SpriteList,
+        spinners: list[Spinner],
+        crystals: list[Crystal],
+    ) -> tuple[list[Spinner], list[Crystal]]:
+        if not self._active:
+            return [], []
+
+        self._timer += delta_time
+        self._sprite.update_animation(delta_time)
+
+        if self._timer >= SWORD_TOTAL_DURATION:
+            self._active = False
+            return [], []
+
+        killed: list[Spinner] = []
+        collected: list[Crystal] = []
+
+        for s in spinners:
+            if arcade.check_for_collision(self._sprite, s):
+                killed.append(s)
+
+        for c in crystals:
+            if not c.collected and arcade.check_for_collision(self._sprite, c):
+                c.collect()
+                collected.append(c)
+
+        return killed, collected
+
+    def draw(self) -> None:
+        if self._active:
+            self._sprite_list.draw()

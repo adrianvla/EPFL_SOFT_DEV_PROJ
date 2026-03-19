@@ -1,22 +1,29 @@
 import arcade
 
 from constants import SPINNER_SPEED
-from map import GridCell, Map, compute_spinner_limits
+from map import Map, compute_spinner_limits
 from textures import ANIMATION_SPINNER
 from utils import grid_to_pixels
 
 
 class Spinner(arcade.TextureAnimationSprite):
-    # An enemy that bounces back and forth along one axis
+    """An enemy that bounces back and forth along one axis."""
 
-    def __init__(self, x: int, y: int, horizontal: bool, map: Map, scale: float) -> None:
+    def __init__(
+        self, x: int, y: int, horizontal: bool, game_map: Map, scale: float
+    ) -> None:
         super().__init__(animation=ANIMATION_SPINNER, scale=scale)
         self.position = (grid_to_pixels(x), grid_to_pixels(y))
 
         self._sprite_list: arcade.SpriteList = arcade.SpriteList()
         self._sprite_list.append(self)
 
-        lo, hi = compute_spinner_limits(map, x, y, horizontal)
+        lo, hi = compute_spinner_limits(game_map, x, y, horizontal)
+
+        self.boundary_left = 0.0
+        self.boundary_right = 0.0
+        self.boundary_bottom = 0.0
+        self.boundary_top = 0.0
 
         if horizontal:
             self.change_x = +SPINNER_SPEED

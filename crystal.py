@@ -1,12 +1,11 @@
 import arcade
 
-from constants import SCALE
 from textures import ANIMATION_CRYSTAL, SOUND_CRYSTAL_COLLECT
 from utils import grid_to_pixels
 
 
 class Crystal(arcade.TextureAnimationSprite):
-    # A collectible crystal item
+    """A collectible crystal item."""
 
     def __init__(self, x: int, y: int, scale: float) -> None:
         super().__init__(animation=ANIMATION_CRYSTAL, scale=scale)
@@ -17,9 +16,12 @@ class Crystal(arcade.TextureAnimationSprite):
         self.collected = False
 
     def on_update(self, delta_time: float = 1 / 60) -> None:
+        if self.collected:
+            return
         self.update_animation(delta_time)
 
     def collect(self) -> None:
+        """Mark the crystal as collected and play the collection sound."""
         self.collected = True
         arcade.play_sound(SOUND_CRYSTAL_COLLECT)
 
