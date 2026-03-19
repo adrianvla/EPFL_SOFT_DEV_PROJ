@@ -54,6 +54,7 @@ class GameView(arcade.View):
     camera: Final[arcade.camera.Camera2D]
     loadout: Final[Loadout]
     score: int
+    score_text: arcade.Text
 
     def __init__(self, game_map: Map) -> None:
         super().__init__()
@@ -108,6 +109,14 @@ class GameView(arcade.View):
 
         self.loadout = Loadout([Boomerang(), Sword()])
         self.score = 0
+        self.score_text = arcade.Text(
+            "Score: 0",
+            HUD_ICON_MARGIN,
+            HUD_ICON_MARGIN,
+            arcade.color.WHITE,
+            font_size=14,
+            bold=True,
+        )
 
     def on_show_view(self) -> None:
         self.window.width = min(MAX_WINDOW_WIDTH, self.world_width)
@@ -151,14 +160,7 @@ class GameView(arcade.View):
             ),
         )
 
-        arcade.draw_text(
-            f"Score: {self.score}",
-            HUD_ICON_MARGIN,
-            HUD_ICON_MARGIN,
-            arcade.color.WHITE,
-            font_size=14,
-            bold=True,
-        )
+        self.score_text.draw()
 
     def on_update(self, delta_time: float) -> None:
         # Block player movement while sword is swinging (optional enhancement)
@@ -183,6 +185,7 @@ class GameView(arcade.View):
         for c in collected:
             self.crystals.remove(c)
             self.score += 1
+            self.score_text.text = f"Score: {self.score}"
 
         # ── Camera: dead-zone + world-clamping ──────────────────────
         cam_x, cam_y = self.camera.position
@@ -219,6 +222,7 @@ class GameView(arcade.View):
                 crystal.collect()
                 self.crystals.remove(crystal)
                 self.score += 1
+                self.score_text.text = f"Score: {self.score}"
 
         # ── Enemy collision detection (player dies) ────────────────
         if any(arcade.check_for_collision(self.player.sprite, s) for s in self.enemies):
