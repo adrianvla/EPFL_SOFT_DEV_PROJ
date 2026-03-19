@@ -39,7 +39,7 @@ class Player:
     pressed_directions: set[Direction]
     facing: Direction
 
-    @property
+    @property # Quick way to get the player's position.
     def pos(self) -> tuple[float, float]:
         return (self.sprite.center_x, self.sprite.center_y)
 
@@ -78,7 +78,7 @@ class Player:
             self.sprite.animation = target
 
     def on_direction_press(self, direction: Direction) -> None:
-        self.pressed_directions.add(direction)
+        self.pressed_directions.add(direction) #pressed_directions is a set.
         if direction.dx != 0:
             self.sprite.change_x = direction.dx * PLAYER_MOVEMENT_SPEED
         if direction.dy != 0:
@@ -93,7 +93,7 @@ class Player:
             Direction.EST in self.pressed_directions
             and Direction.OUEST in self.pressed_directions
         ):
-            pass
+            pass # Stops the player.
         elif Direction.EST in self.pressed_directions:
             self.sprite.change_x = Direction.EST.dx * PLAYER_MOVEMENT_SPEED
         elif Direction.OUEST in self.pressed_directions:
@@ -113,7 +113,7 @@ class Player:
         else:
             self.sprite.change_y = 0
 
-    @property
+    @property # Convenience to get the sprite's velocity.
     def change_x(self) -> float:
         return self.sprite.change_x
 
@@ -121,7 +121,7 @@ class Player:
     def change_y(self) -> float:
         return self.sprite.change_y
 
-    @change_x.setter
+    @change_x.setter # Convenience to modify the sprite's velocity.
     def change_x(self, value: float) -> None:
         self.sprite.change_x = value
 

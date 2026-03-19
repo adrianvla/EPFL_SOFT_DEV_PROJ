@@ -41,6 +41,7 @@ class Spinner(Enemy):
         bt = float(self.boundary_top or 0)
         bb = float(self.boundary_bottom or 0)
 
+        # We reverse direction if we hit a boundary.
         if self.change_x > 0 and self.center_x >= br:
             self.center_x = br
             self.change_x = -self.change_x
