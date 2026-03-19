@@ -138,7 +138,7 @@ ANIMATION_SWORD_RIGHT: Final[arcade.TextureAnimation] = _load_animation_strip(
 )
 
 TEXTURE_ICON_BOOMERANG: Final[arcade.Texture] = ANIMATION_BOOMERANG.keyframes[0].texture
-TEXTURE_ICON_SWORD: Final[arcade.Texture] = ANIMATION_SWORD_DOWN.keyframes[3].texture
+TEXTURE_ICON_SWORD: Final[arcade.Texture] = ANIMATION_SWORD_DOWN.keyframes[3].texture # chose texture number 3 cuz it shows clearly the player swinging the sword, exactly what we want
 
 # Sounds
 

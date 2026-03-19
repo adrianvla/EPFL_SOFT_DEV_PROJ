@@ -11,7 +11,7 @@ x                            xxx       x
 x            xxxxxxxxxx        x       x
 x         *                    x   *   x
 x      S              S     *  x       x
-x  *            *                      x
+x  *   O        *                      x
 x                                      x
 x     xx     s        xs               x
 x  P      *           x       *        x

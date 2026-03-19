@@ -40,18 +40,23 @@ class Spinner(arcade.TextureAnimationSprite):
         self.center_x += self.change_x
         self.center_y += self.change_y
 
-        if self.change_x > 0 and self.center_x >= self.boundary_right:
-            self.center_x = self.boundary_right
+        br = float(self.boundary_right or 0) # if we don't float this, typecheck.sh will start shrieking about it
+        bl = float(self.boundary_left or 0)
+        bt = float(self.boundary_top or 0)
+        bb = float(self.boundary_bottom or 0)
+
+        if self.change_x > 0 and self.center_x >= br:
+            self.center_x = br
             self.change_x = -self.change_x
-        elif self.change_x < 0 and self.center_x <= self.boundary_left:
-            self.center_x = self.boundary_left
+        elif self.change_x < 0 and self.center_x <= bl:
+            self.center_x = bl
             self.change_x = -self.change_x
 
-        if self.change_y > 0 and self.center_y >= self.boundary_top:
-            self.center_y = self.boundary_top
+        if self.change_y > 0 and self.center_y >= bt:
+            self.center_y = bt
             self.change_y = -self.change_y
-        elif self.change_y < 0 and self.center_y <= self.boundary_bottom:
-            self.center_y = self.boundary_bottom
+        elif self.change_y < 0 and self.center_y <= bb:
+            self.center_y = bb
             self.change_y = -self.change_y
 
     def draw(self) -> None:
