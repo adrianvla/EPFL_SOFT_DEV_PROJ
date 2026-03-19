@@ -59,6 +59,28 @@ How does the player work?
 `on_direction_press` adds a direction and immediately sets velocity. `on_direction_release` removes the direction and recalculates velocity from remaining held keys. When opposite directions are both held, velocity is preserved (last-pressed wins).
 ### Facing and animation
 `_update_facing` picks the facing direction with priority SUD > NORD > OUEST > EST from `pressed_directions`. `_update_animation` switches between `IDLE_ANIMATIONS` and `RUN_ANIMATIONS` (dictionaries mapping `Direction` to `TextureAnimation`) based on whether the sprite is moving.
+---
+### @property -> pos
+This is a quick way to tget the player's coordinates.
+### on_update
+This method is called every frame. It updates three elements: (1) which way the player if facing (2) the animation according to the situation (3) actually animates the sprite.
+### _update_facing
+It picks the pressed direction to determine which the player must look.
+### _update_animation
+It first checks if the player is moving, if it is the case, then it picks the `RUN_ANIMATIONS`, otherwise it picks tje `IDLE_ANIMATIONS`. The animation is then switched to the one for the current facing direction. 
+### on_direction_press
+When a direction key is pressed, we add the direction into the `pressed_directions` set. It then updates `change_x`, `change_y`: the direction is multiplied by the velocity.
+### on_direction_relase
+If the direction key is relead, then we remove the direction that we stored in `pressed_directions`. It then calls the following method.
+### _update_movement
+If two opposite directions are pressed, the the player stops moving. If two opposite directions are not pressed, then the player moves in that direction. If there is no movement, the player doesn't move.
+### @property -> change_x, change_y
+The properties provide an easier access to the sprite's velocity.
+### @setter -> change_x, change_y
+The setties provide an easier way to modify the sprite's velocity.
+### draw
+It simpy draws the player sprite.
+
 
 # enemy.py
 What is the Enemy class?
@@ -69,6 +91,13 @@ What is the Enemy class?
 How do spinners work?
 ---
 `Spinner` extends `Enemy`. It bounces back and forth along a single axis (horizontal or vertical). At construction, `compute_spinner_limits` (from `map.py`) scans in both directions from the spinner's grid position to find the nearest bushes or map edges, giving boundary limits. In `on_update`, the spinner moves by `SPINNER_SPEED` and reverses direction when it hits a boundary.
+---
+We convert the position (x,y) in pixels and to begin with we find how fare the spinner can move and set all the movement restrictions (in each direction) to 0. If If we are dealing with a horizontal spinner (i.e. a spinner that moves horizontally), the we will move its horizontal position according to `SPINNER_SPEED`. At the same time, we also calculate the movement limits of the spinner. We do the same for the vertical spinners.
+### on_update
+This method is called every frame.
+The animation of the spinner is always updated. The spinner moves based on velocity.
+We also convert boundaries into floats.
+As aforemtioned, the spinner is constantly moving and when it reaches a boundary, we first clamp its postion, and then we reverse the movement direction. We do that for all the movement (i.e. right, left, up, down).
 
 # crystal.py
 How do crystals work?
@@ -90,7 +119,7 @@ How do holes work?
 This function precomputes a `set[tuple[int, int]]` of all integer pixel positions within fall distance of any hole. It uses a BFS flood-fill: starting from each hole's center, it explores neighboring pixels and adds those within the radius to the set. This allows O(1) fall detection at runtime by checking `(round(px), round(py)) in hole_danger_zone`.
 ---
 ### is_player_falling
-It retung `True` if the player is inside of the danger radius.
+It returns `True` if the player is inside of the danger radius.
 ### draw
 It always draws the holes.
 ### comupte_hole_danger_zone
@@ -162,6 +191,13 @@ If the player dies or falls, then we restart the game.
 If we press the _espace_ button, we restart the game.
 If we press the _D_ button, a boomerang is released.
 If we press a direction button, the player moves in that direction.
+# weapon.py
+
+# sword.py
+The sword is a weapon, it has a sprite animation for each direction. 
+We first map each direction with the corresponding sword swing animation.
+### @property -> is_active
+
 
 
 
