@@ -3,7 +3,7 @@
 # Overview
 How does the project's import system work? What is the file structure?
 ---
-The project uses a flat file structure: all source files live at the root (`main.py`, `gameview.py`, `player.py`, `map.py`, `spinner.py`, `crystal.py`, `hole.py`, `boomerang.py`, `direction.py`, `textures.py`, `constants.py`, `utils.py`). Each game entity (player, spinner, crystal, hole, boomerang) has its own module. Imports use `from module import *` for constants and textures, and explicit imports for classes.
+The project uses a flat file structure: all source files live at the root (`main.py`, `gameview.py`, `player.py`, `map.py`, `enemy.py`, `spinner.py`, `crystal.py`, `hole.py`, `boomerang.py`, `direction.py`, `textures.py`, `constants.py`, `utils.py`). Each game entity (player, spinner, crystal, hole, boomerang) has its own module. Imports use `from module import *` for constants and textures, and explicit imports for classes.
 
 # main.py
 How is the window opened? How is the game launched?
@@ -60,10 +60,15 @@ How does the player work?
 ### Facing and animation
 `_update_facing` picks the facing direction with priority SUD > NORD > OUEST > EST from `pressed_directions`. `_update_animation` switches between `IDLE_ANIMATIONS` and `RUN_ANIMATIONS` (dictionaries mapping `Direction` to `TextureAnimation`) based on whether the sprite is moving.
 
+# enemy.py
+What is the Enemy class?
+---
+`Enemy` is an abstract base class (ABC) that extends `arcade.TextureAnimationSprite`. It provides the shared infrastructure for all enemy types: a private `_sprite_list` for rendering (created in `__init__`), a default `draw()` method, and an abstract `on_update(delta_time)` that each concrete enemy must implement. This allows adding new enemy types by simply subclassing `Enemy`.
+
 # spinner.py
 How do spinners work?
 ---
-`Spinner` extends `TextureAnimationSprite`. It bounces back and forth along a single axis (horizontal or vertical). At construction, `compute_spinner_limits` (from `map.py`) scans in both directions from the spinner's grid position to find the nearest bushes or map edges, giving boundary limits. In `on_update`, the spinner moves by `SPINNER_SPEED` and reverses direction when it hits a boundary.
+`Spinner` extends `Enemy`. It bounces back and forth along a single axis (horizontal or vertical). At construction, `compute_spinner_limits` (from `map.py`) scans in both directions from the spinner's grid position to find the nearest bushes or map edges, giving boundary limits. In `on_update`, the spinner moves by `SPINNER_SPEED` and reverses direction when it hits a boundary.
 
 # crystal.py
 How do crystals work?
@@ -130,16 +135,16 @@ How are sprites managed? When are on_draw and on_update called? How does keyboar
 `GameView` extends `arcade.View` and is the main game screen. It creates all entities from the parsed `Map` in `__init__`.
 ### Attributes
 - `grounds`, `walls`: `SpriteList` objects for grass and bush tiles.
-- `crystals`, `holes`, `spinners`: `list` objects of their respective entity classes.
+- `crystals`, `holes`, `enemies`: `list` objects of their respective entity classes.
 - `hole_danger_zone`: precomputed `set` for O(1) fall detection.
 - `player`: a `Player` instance.
 - `boomerang`: a `Boomerang` instance.
 - `physics_engine`: `PhysicsEngineSimple` preventing the player from walking through walls.
 - `camera`: `Camera2D` for viewport scrolling.
 ### on_draw
-Clears the screen, activates the camera, and draws all layers in order: grounds, walls, holes, crystals, spinners, player, boomerang.
+Clears the screen, activates the camera, and draws all layers in order: grounds, walls, holes, crystals, enemies, player, boomerang.
 ### on_update
-Called once per frame. Updates physics, player, crystals, spinners, and boomerang. Handles camera dead-zone scrolling and clamping. Detects crystal collision (collect + remove), spinner collision (restart), and hole collision via the precomputed danger zone (restart).
+Called once per frame. Updates physics, player, crystals, enemies, and boomerang. Handles camera dead-zone scrolling and clamping. Detects crystal collision (collect + remove), enemy collision (restart), and hole collision via the precomputed danger zone (restart).
 ### Keyboard input
 `KEY_TO_DIRECTION` maps arcade key constants to `Direction` values. `on_key_press` delegates to `player.on_direction_press`, or launches the boomerang on `D`, or resets on `Escape`. `on_key_release` delegates to `player.on_direction_release`.
 ---
@@ -148,7 +153,7 @@ It addjusts window size to world.
 ### on_draw
 First we clear the screen and we draw the background first, then the entities and the player and the boomerang (in this order).
 ### on_update
-We update movement, crystals, spinners, etc.
+We update movement, crystals, enemies, etc.
 Then we create a so-called _dead-zone camera_: the camera moves only if player is near screen edge. _For example, if the player is too close to the left, the we move the camera._
 We also prevent the camera from showing outside the map.
 We then detect any crystal collision.
@@ -181,3 +186,5 @@ Pensez-vous que vous pourriez ajouter une troisième arme sans tout refaire ?
 Oui, on n'a qu'à rajouter une 3eme classe pour une 3eme arme, puis de la register dans ActiveWeapon, et puis dans la ligne `self.loadout = Loadout([Boomerang(), Sword(), notre_3eme_arme()])` de gameview.py.
 
 On a du faire le collision detection de l'épée en utilisant arcade.hitbox.algo_bounding_box, donc son bounding box, car le sprite de l'épée avait trop de pixels transparents, donc on n'arrivait pas à tuer des ennemis. En utilisant le bounding box de l'épée cela a fixé le problème.
+
+Since we're gonna add another enemy, we have refactored every spinner to now be an Enemy, and the Enemy is now an abstract base class that extends the arcade animated sprite. We have done this for more flexibility, to add more enemies, and to have a shared type for all enemies.

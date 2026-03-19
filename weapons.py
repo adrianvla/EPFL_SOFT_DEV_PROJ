@@ -5,7 +5,7 @@ import arcade
 
 from crystal import Crystal
 from direction import Direction
-from spinner import Spinner
+from enemy import Enemy
 
 
 class ActiveWeapon(Enum):
@@ -34,10 +34,10 @@ class Weapon(ABC):
         player_x: float,
         player_y: float,
         walls: arcade.SpriteList,
-        spinners: list[Spinner],
+        enemies: list[Enemy],
         crystals: list[Crystal],
-    ) -> tuple[list[Spinner], list[Crystal]]:
-        """Update the weapon state. Return (killed spinners, collected crystals)."""
+    ) -> tuple[list[Enemy], list[Crystal]]:
+        """Update the weapon state. Return (killed enemies, collected crystals)."""
 
     @abstractmethod
     def draw(self) -> None:
@@ -93,12 +93,12 @@ class Loadout:
         player_x: float,
         player_y: float,
         walls: arcade.SpriteList,
-        spinners: list[Spinner],
+        enemies: list[Enemy],
         crystals: list[Crystal],
-    ) -> tuple[list[Spinner], list[Crystal]]:
-        """Tick the active weapon and return (killed spinners, collected crystals)."""
+    ) -> tuple[list[Enemy], list[Crystal]]:
+        """Tick the active weapon and return (killed enemies, collected crystals)."""
         return self.weapon.tick(
-            delta_time, player_x, player_y, walls, spinners, crystals
+            delta_time, player_x, player_y, walls, enemies, crystals
         )
 
     def draw(self) -> None:

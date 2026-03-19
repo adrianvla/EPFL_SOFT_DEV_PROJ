@@ -27,7 +27,7 @@ def test_spinner_kills_player(window: arcade.Window) -> None:
     window.show_view(view)
 
     # Place player directly on the spinner
-    spinner = view.spinners[0]
+    spinner = view.enemies[0]
     view.player.sprite.center_x = spinner.center_x
     view.player.sprite.center_y = spinner.center_y
 

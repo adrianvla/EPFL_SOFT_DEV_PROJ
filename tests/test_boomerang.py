@@ -86,7 +86,7 @@ def test_boomerang_kills_spinner(window: arcade.Window) -> None:
     view = GameView(game_map)
     window.show_view(view)
 
-    assert len(view.spinners) == 1
+    assert len(view.enemies) == 1
 
     # Face right, let on_update process facing, then launch boomerang
     view.on_key_press(arcade.key.RIGHT, 0)
@@ -97,7 +97,7 @@ def test_boomerang_kills_spinner(window: arcade.Window) -> None:
     # Run enough frames for boomerang to reach the spinner and return
     window.test(120)
 
-    assert len(view.spinners) == 0
+    assert len(view.enemies) == 0
 
 
 def test_boomerang_hits_wall_and_returns(window: arcade.Window) -> None:

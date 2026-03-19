@@ -3,7 +3,7 @@ import arcade
 from constants import SCALE, SWORD_TOTAL_DURATION
 from crystal import Crystal
 from direction import Direction
-from spinner import Spinner
+from enemy import Enemy
 from textures import (
     ANIMATION_SWORD_DOWN,
     ANIMATION_SWORD_LEFT,
@@ -57,9 +57,9 @@ class Sword(Weapon):
         player_x: float,
         player_y: float,
         walls: arcade.SpriteList,
-        spinners: list[Spinner],
+        enemies: list[Enemy],
         crystals: list[Crystal],
-    ) -> tuple[list[Spinner], list[Crystal]]:
+    ) -> tuple[list[Enemy], list[Crystal]]:
         if not self._active:
             return [], []
 
@@ -70,10 +70,10 @@ class Sword(Weapon):
             self._active = False
             return [], []
 
-        killed: list[Spinner] = []
+        killed: list[Enemy] = []
         collected: list[Crystal] = []
 
-        for s in spinners:
+        for s in enemies:
             if arcade.check_for_collision(self._sprite, s):
                 killed.append(s)
 

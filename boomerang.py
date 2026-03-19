@@ -6,7 +6,7 @@ import arcade
 from constants import *
 from crystal import Crystal
 from direction import Direction
-from spinner import Spinner
+from enemy import Enemy
 from textures import ANIMATION_BOOMERANG, TEXTURE_ICON_BOOMERANG
 from weapons import Weapon
 
@@ -63,15 +63,15 @@ class Boomerang(Weapon):
         player_x: float,
         player_y: float,
         walls: arcade.SpriteList,
-        spinners: list[Spinner],
+        enemies: list[Enemy],
         crystals: list[Crystal],
-    ) -> tuple[list[Spinner], list[Crystal]]:
-        """Update the boomerang and return (killed spinners, [])."""
+    ) -> tuple[list[Enemy], list[Crystal]]:
+        """Update the boomerang and return (killed enemies, [])."""
         if self.state == BoomerangState.INACTIVE:
             return [], []
 
         self._sprite.update_animation(delta_time)
-        killed: set[Spinner] = set()
+        killed: set[Enemy] = set()
 
         if self.state == BoomerangState.LAUNCHING:
             self._sprite.center_x += self._dx
@@ -80,7 +80,7 @@ class Boomerang(Weapon):
 
             hit_wall = arcade.check_for_collision_with_list(self._sprite, walls)
 
-            for s in spinners:
+            for s in enemies:
                 if arcade.check_for_collision(self._sprite, s):
                     killed.add(s)
 
@@ -99,7 +99,7 @@ class Boomerang(Weapon):
             self._sprite.center_x += (dx / dist) * BOOMERANG_SPEED
             self._sprite.center_y += (dy / dist) * BOOMERANG_SPEED
 
-            for s in spinners:
+            for s in enemies:
                 if s not in killed and arcade.check_for_collision(self._sprite, s):
                     killed.add(s)
 

@@ -11,6 +11,7 @@ from constants import (
 )
 from crystal import Crystal
 from direction import Direction
+from enemy import Enemy
 from hole import Hole, compute_hole_danger_zone
 from map import GridCell, Map
 from player import Player
@@ -46,7 +47,7 @@ class GameView(arcade.View):
     crystals: Final[list[Crystal]]
     holes: Final[list[Hole]]
     hole_danger_zone: Final[set[tuple[int, int]]]
-    spinners: Final[list[Spinner]]
+    enemies: Final[list[Enemy]]
 
     physics_engine: Final[arcade.PhysicsEngineSimple]
     camera: Final[arcade.camera.Camera2D]
@@ -68,10 +69,12 @@ class GameView(arcade.View):
         self.walls = arcade.SpriteList(use_spatial_hash=True)
         self.crystals = []
         self.holes = []
-        self.spinners = []
+        self.enemies = []
 
         for y in range(game_map.height):
-            for x in range(game_map.width):
+            for x in range(
+                game_map.width
+            ):  # convert every tile to its sprite/object/class/whatever
                 cell = game_map.get(x, y)
 
                 grass = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
@@ -86,8 +89,8 @@ class GameView(arcade.View):
                     crystal = Crystal(x, y, SCALE)
                     self.crystals.append(crystal)
                 elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):
-                    spinner = Spinner(x, y, cell == GridCell.SPINNER_H, game_map, SCALE)
-                    self.spinners.append(spinner)
+                    enemy = Spinner(x, y, cell == GridCell.SPINNER_H, game_map, SCALE)
+                    self.enemies.append(enemy)
                 elif cell == GridCell.HOLE:
                     hole = Hole(x, y, SCALE)
                     self.holes.append(hole)
@@ -114,8 +117,8 @@ class GameView(arcade.View):
                 hole.draw()
             for crystal in self.crystals:
                 crystal.draw()
-            for spinner in self.spinners:
-                spinner.draw()
+            for enemy in self.enemies:
+                enemy.draw()
             # Hide player sprite while sword is swinging (optional enhancement)
             if not self.loadout.weapons[1].is_active:
                 self.player.draw()
@@ -129,7 +132,6 @@ class GameView(arcade.View):
         box_size = 16 * HUD_ICON_SCALE
         x = HUD_ICON_MARGIN + box_size / 2
         y = self.window.height - HUD_ICON_MARGIN - box_size / 2
-
 
         icon = self.loadout.weapon.icon_texture
         icon_size = box_size * 0.7
@@ -153,16 +155,16 @@ class GameView(arcade.View):
         for crystal in self.crystals:
             crystal.on_update(delta_time)
 
-        for spinner in self.spinners:
-            spinner.on_update(delta_time)
+        for enemy in self.enemies:
+            enemy.on_update(delta_time)
 
         # ── Weapon update ──────────────────────────────────────────
         px, py = self.player.pos
         killed, collected = self.loadout.tick(
-            delta_time, px, py, self.walls, self.spinners, self.crystals
+            delta_time, px, py, self.walls, self.enemies, self.crystals
         )
         for s in killed:
-            self.spinners.remove(s)
+            self.enemies.remove(s)
         for c in collected:
             self.crystals.remove(c)
 
@@ -201,10 +203,8 @@ class GameView(arcade.View):
                 crystal.collect()
                 self.crystals.remove(crystal)
 
-        # ── Spinner collision detection (player dies) ───────────────
-        if any(
-            arcade.check_for_collision(self.player.sprite, s) for s in self.spinners
-        ):
+        # ── Enemy collision detection (player dies) ────────────────
+        if any(arcade.check_for_collision(self.player.sprite, s) for s in self.enemies):
             self.window.show_view(GameView(self.map))
             return
 

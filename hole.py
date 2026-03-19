@@ -24,7 +24,7 @@ def compute_hole_danger_zone(holes: list[Hole]) -> set[tuple[int, int]]:
     """Precompute the set of integer pixel coordinates within fall distance of any hole.
 
     Uses BFS flood-fill at pixel granularity so that runtime collision checks
-    are O(1) set lookups. See DESIGN.md for rationale.
+    are O(1) set lookups. See DESIGN.md for details.
     """
     danger: set[tuple[int, int]] = set()
     r_sq = HOLE_FALL_DISTANCE * HOLE_FALL_DISTANCE
