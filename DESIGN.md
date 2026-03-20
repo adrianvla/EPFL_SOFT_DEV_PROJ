@@ -197,9 +197,25 @@ If we press a direction button, the player moves in that direction.
 The sword is a weapon, it has a sprite animation for each direction. 
 We first map each direction with the corresponding sword swing animation.
 ### @property -> is_active
-
-
-
+It returns whether the sword is currently being used.
+### @property -> icon_texture
+It returns the sword icon for UI.
+### use
+It is called when the player swings the sword.
+First, it checks if the sword is already active; if yes, do nothing.
+Second, it sets the animation depending on the direction.
+Third, it positions the sword at the player's coordinates.
+Fourth, it resets the timer.
+Fifth, it marks `_active=True`.
+### trick
+It is called every frame. This method returns which ennemies were hit and which crystals were collected.
+If the sword is not active, then it returns empty lists.
+Otherwise, it updates the timer and animation.
+Then, we update the hitbox when the animation frame changes. Indeed, since each frame can have a different shape, the hitbox needs to be rebuit by using the current texture's hitbox points so that collision detection stays accurate.
+The sword is disabled if its duration is over.
+Then for each enemy, we check if it was killed. If so, we append it to the `killed` list. We do the same for the crystals by adding collected crystals to the list `collected`.
+### draw
+It draws the sword only when it is active.
 
 
 # "Question de design"

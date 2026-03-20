@@ -11,7 +11,7 @@ from enemy import Enemy
 class ActiveWeapon(Enum):
     """The weapon the player is wielding."""
 
-    BOOMERANG = 0
+    BOOMERANG = 0 # index ; used to know which weapon is being used.
     SWORD = 1
 
 
