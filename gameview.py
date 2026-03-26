@@ -163,6 +163,11 @@ class GameView(arcade.View):
         self.score_text.draw()
 
     def on_update(self, delta_time: float) -> None:
+        self._update_entities(delta_time)
+        self._update_camera()
+        self._check_collisions()
+
+    def _update_entities(self, delta_time: float) -> None:
         # Block player movement while sword is swinging (optional enhancement)
         sword_active = self.loadout.is_sword_active
         if not sword_active:
@@ -187,6 +192,7 @@ class GameView(arcade.View):
             self.score += 1
             self.score_text.text = f"Score: {self.score}"
 
+    def _update_camera(self) -> None:
         # ── Camera: dead-zone + world-clamping ──────────────────────
         cam_x, cam_y = self.camera.position
         vw = self.window.width
@@ -214,6 +220,7 @@ class GameView(arcade.View):
 
         self.camera.position = (cam_x, cam_y)
 
+    def _check_collisions(self) -> None:
         # ── Crystal collision detection ─────────────────────────────
         for crystal in self.crystals[:]:
             if not crystal.collected and arcade.check_for_collision(
@@ -233,7 +240,6 @@ class GameView(arcade.View):
         px, py = self.player.pos
         if (round(px), round(py)) in self.hole_danger_zone:
             self.window.show_view(GameView(self.map))
-            return
 
     def on_key_press(self, symbol: int, modifiers: int) -> None:
         if symbol == arcade.key.ESCAPE:
