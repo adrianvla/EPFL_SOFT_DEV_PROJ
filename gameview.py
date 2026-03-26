@@ -188,9 +188,13 @@ class GameView(arcade.View):
         for s in killed:
             self.enemies.remove(s)
         for c in collected:
-            self.crystals.remove(c)
-            self.score += 1
-            self.score_text.text = f"Score: {self.score}"
+            self._collect_crystal(c)
+
+    def _collect_crystal(self, crystal: Crystal) -> None:
+        """Remove a crystal and increment the score."""
+        self.crystals.remove(crystal)
+        self.score += 1
+        self.score_text.text = f"Score: {self.score}"
 
     def _update_camera(self) -> None:
         # ── Camera: dead-zone + world-clamping ──────────────────────
@@ -227,9 +231,7 @@ class GameView(arcade.View):
                 self.player.sprite, crystal
             ):
                 crystal.collect()
-                self.crystals.remove(crystal)
-                self.score += 1
-                self.score_text.text = f"Score: {self.score}"
+                self._collect_crystal(crystal)
 
         # ── Enemy collision detection (player dies) ────────────────
         if any(arcade.check_for_collision(self.player.sprite, s) for s in self.enemies):
