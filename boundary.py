@@ -9,6 +9,10 @@ class Boundary(ABC):
     def contains(self, x: float, y: float) -> bool:
         """Return True if the point (x, y) is inside this boundary."""
 
+    @abstractmethod
+    def clamp(self, x: float, y: float) -> tuple[float, float]:
+        """Return the nearest point to (x, y) that lies inside this boundary."""
+
 
 class RectangularBoundary(Boundary):
     """An axis-aligned rectangular boundary defined by left/right/bottom/top edges."""
@@ -70,3 +74,12 @@ class CircleBoundary(Boundary):
         dx = x - self._center_x
         dy = y - self._center_y
         return math.sqrt(dx * dx + dy * dy) <= self._radius
+
+    def clamp(self, x: float, y: float) -> tuple[float, float]:
+        dx = x - self._center_x
+        dy = y - self._center_y
+        dist = math.sqrt(dx * dx + dy * dy)
+        if dist == 0.0:
+            return (self._center_x + self._radius, self._center_y)
+        scale = self._radius / dist
+        return (self._center_x + dx * scale, self._center_y + dy * scale)

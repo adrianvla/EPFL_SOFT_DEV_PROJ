@@ -30,7 +30,7 @@ class Bat(Enemy):
 
         self.boundary: Boundary = CircleBoundary(px, py, BAT_BOUNDARY_RADIUS)
         self.direction = AngledDirection(0.0)  # starts heading east
-        self._rng = rng if rng is not None else random.Random()
+        self._rng = rng if rng is not None else random.Random() #to choose the seed if we need to
 
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)

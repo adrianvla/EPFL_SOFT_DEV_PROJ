@@ -49,7 +49,7 @@ class Weapon(ABC):
 class Loadout:
     """Manages the player's weapons and cycling between them."""
 
-    active_weapon: type[Weapon]
+    active_weapon: type[Weapon] # to switch between weapons, like the class itself (type[Something] is the class).
 
     def __init__(self, weapons: list[Weapon]) -> None:
         self._weapons: dict[type[Weapon], Weapon] = {type(w): w for w in weapons}

@@ -30,6 +30,15 @@
 - Used BFS flood-fill to precompute the hole danger zone (SDF map)
 - Added boomerang weapon; tidied code and comments; added assets to VCS
 
+### Week 6 — 2026-03-20 to 2026-03-26
+- Updated DESIGN.md and weapons
+- Fixed movement: opposite-key now stops the player and diagonal speed is normalized
+- Replaced `ActiveWeapon` enum with a type-keyed weapon dict in `Loadout`
+- Decomposed `on_update` into `_update_entities`, `_update_camera`, `_check_collisions`
+- Extracted `_collect_crystal` to remove duplicated score logic
+- Fixed tests to actually open a window
+- Added `RectangularBoundary`; spinners now use `Boundary` for movement
+
 ### Week 5 — 2026-03-18 to 2026-03-19
 - Documented all methods in DESIGN.md
 - Added weapons and loadout system

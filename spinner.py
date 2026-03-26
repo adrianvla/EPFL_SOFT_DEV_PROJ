@@ -45,7 +45,7 @@ class Spinner(Enemy):
         next_y = float(self.center_y) + self.change_y
 
         if not self.boundary.contains(next_x, next_y):
-            next_x, next_y = self.boundary.clamp(next_x, next_y)
+            next_x, next_y = self.boundary.clamp(next_x, next_y) # since our detection algorithm is when the spinner goes out of bounds, this re-puts it in bounds
             self.change_x = -self.change_x
             self.change_y = -self.change_y
 

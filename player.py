@@ -2,7 +2,7 @@ from typing import Final
 import math
 import arcade
 
-from constants import PLAYER_MOVEMENT_SPEED, SCALE
+from constants import ORIG_TILE_SIZE, PLAYER_MOVEMENT_SPEED, SCALE
 from direction import Direction
 from map import Map
 from textures import (
@@ -60,6 +60,15 @@ class Player:
         self._update_facing()
         self._update_animation()
         self.sprite.update_animation()
+        # Rebuild a smaller hitbox every frame (Arcade resets it on texture/animation
+        # changes). Full bounding box is ±8 (16px texture); ±7 → 28px game-space,
+        # giving 2px clearance on each side of a 32px (1-tile) gap.
+        h = ORIG_TILE_SIZE / 2 - 1  # 7.0 in texture space → 14px → 28px at SCALE=2
+        self.sprite.hit_box = arcade.hitbox.RotatableHitBox(
+            [(-h, -h), (h, -h), (h, h), (-h, h)],
+            position=self.sprite.position,
+            scale=(self.sprite.scale_x, self.sprite.scale_y),
+        )
 
     def _update_facing(self) -> None:
         if Direction.SUD in self.pressed_directions:

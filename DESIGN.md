@@ -252,3 +252,9 @@ Il y avait un problème avec la hitbox de l'épée qui était calculée que au 1
 On a fait en sorte que boundary marche aussi pour les spinners, car avant ct hardcodé.
 On a donc fait un boundary rectangulaire. Pour le faire dans 1 seule direction, on met les autres à inf et -inf.
 L'animation a aussi du être reset à chaque fois que le joueur utilise l'épée, car elle changait de frame de start car ct pas remis à 0.
+On a changé weapons d'un Enum à un type[Weapon] pour que ça soit plus modulaire (type de classe lui-même).
+On a aussi ajouté 2px de clearance au joueur car il avait de la peine à marcher à travers des maps comme:
+xxxxxx  xx
+→ici
+xxxxxxxxxx
+On a créé le test pour la chauve-souris, et comme ça elle 
