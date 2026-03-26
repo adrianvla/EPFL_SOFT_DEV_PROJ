@@ -1,4 +1,5 @@
 from typing import Final
+import math
 import arcade
 
 from constants import PLAYER_MOVEMENT_SPEED, SCALE
@@ -36,10 +37,10 @@ class Player:
 
     sprite: Final[arcade.TextureAnimationSprite]
     sprite_list: Final[arcade.SpriteList[arcade.TextureAnimationSprite]]
-    pressed_directions: set[Direction]
+    pressed_directions: list[Direction]
     facing: Direction
 
-    @property # Quick way to get the player's position.
+    @property  # Quick way to get the player's position.
     def pos(self) -> tuple[float, float]:
         return (self.sprite.center_x, self.sprite.center_y)
 
@@ -52,7 +53,7 @@ class Player:
         )
         self.sprite_list = arcade.SpriteList()
         self.sprite_list.append(self.sprite)
-        self.pressed_directions = set()
+        self.pressed_directions = []
         self.facing = Direction.SUD
 
     def on_update(self, delta_time: float) -> None:
@@ -78,42 +79,58 @@ class Player:
             self.sprite.animation = target
 
     def on_direction_press(self, direction: Direction) -> None:
-        self.pressed_directions.add(direction) #pressed_directions is a set.
-        if direction.dx != 0:
-            self.sprite.change_x = direction.dx * PLAYER_MOVEMENT_SPEED
-        if direction.dy != 0:
-            self.sprite.change_y = direction.dy * PLAYER_MOVEMENT_SPEED
+        if direction not in self.pressed_directions:
+            self.pressed_directions.append(direction)
+        self._update_movement()
 
     def on_direction_release(self, direction: Direction) -> None:
-        self.pressed_directions.discard(direction)
+        if direction in self.pressed_directions:
+            self.pressed_directions.remove(direction)
         self._update_movement()
 
     def _update_movement(self) -> None:
-        if (
-            Direction.EST in self.pressed_directions
-            and Direction.OUEST in self.pressed_directions
-        ):
-            pass # Stops the player.
-        elif Direction.EST in self.pressed_directions:
+        has_est = Direction.EST in self.pressed_directions
+        has_ouest = Direction.OUEST in self.pressed_directions
+        if has_est and has_ouest:
+            # Last pressed horizontal direction wins
+            last_h = next(
+                d
+                for d in reversed(self.pressed_directions)
+                if d in (Direction.EST, Direction.OUEST)
+            )
+            self.sprite.change_x = last_h.dx * PLAYER_MOVEMENT_SPEED
+        elif has_est:
             self.sprite.change_x = Direction.EST.dx * PLAYER_MOVEMENT_SPEED
-        elif Direction.OUEST in self.pressed_directions:
+        elif has_ouest:
             self.sprite.change_x = Direction.OUEST.dx * PLAYER_MOVEMENT_SPEED
         else:
             self.sprite.change_x = 0
 
-        if (
-            Direction.NORD in self.pressed_directions
-            and Direction.SUD in self.pressed_directions
-        ):
-            pass  # stop the player
-        elif Direction.NORD in self.pressed_directions:
+        has_nord = Direction.NORD in self.pressed_directions
+        has_sud = Direction.SUD in self.pressed_directions
+        if has_nord and has_sud:
+            # Last pressed vertical direction wins
+            last_v = next(
+                d
+                for d in reversed(self.pressed_directions)
+                if d in (Direction.NORD, Direction.SUD)
+            )
+            self.sprite.change_y = last_v.dy * PLAYER_MOVEMENT_SPEED
+        elif has_nord:
             self.sprite.change_y = Direction.NORD.dy * PLAYER_MOVEMENT_SPEED
-        elif Direction.SUD in self.pressed_directions:
+        elif has_sud:
             self.sprite.change_y = Direction.SUD.dy * PLAYER_MOVEMENT_SPEED
         else:
             self.sprite.change_y = 0
 
-    @property # Convenience to get the sprite's velocity.
+        if self.sprite.change_x != 0 and self.sprite.change_y != 0:
+            factor = PLAYER_MOVEMENT_SPEED / math.hypot(
+                self.sprite.change_x, self.sprite.change_y
+            )
+            self.sprite.change_x *= factor
+            self.sprite.change_y *= factor
+
+    @property  # Convenience to get the sprite's velocity.
     def change_x(self) -> float:
         return self.sprite.change_x
 
@@ -121,7 +138,7 @@ class Player:
     def change_y(self) -> float:
         return self.sprite.change_y
 
-    @change_x.setter # Convenience to modify the sprite's velocity.
+    @change_x.setter  # Convenience to modify the sprite's velocity.
     def change_x(self, value: float) -> None:
         self.sprite.change_x = value
 

@@ -1,5 +1,8 @@
+import math
+
 import arcade
 
+from constants import PLAYER_MOVEMENT_SPEED
 from gameview import GameView
 from map import GridCell, Map
 
@@ -70,3 +73,13 @@ def test_diagonal_movement(window: arcade.Window) -> None:
     view.on_key_release(arcade.key.UP, 0)
     assert view.player.change_x == 0
     assert view.player.change_y == 0
+
+
+def test_diagonal_speed_is_normalized(window: arcade.Window) -> None:
+    # Press RIGHT + UP: diagonal speed must equal PLAYER_MOVEMENT_SPEED
+    view = GameView(_make_open_map())
+    window.show_view(view)
+    view.on_key_press(arcade.key.RIGHT, 0)
+    view.on_key_press(arcade.key.UP, 0)
+    speed = math.hypot(view.player.change_x, view.player.change_y)
+    assert math.isclose(speed, PLAYER_MOVEMENT_SPEED, rel_tol=1e-6)
