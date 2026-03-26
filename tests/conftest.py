@@ -12,7 +12,7 @@ def window() -> Iterator[arcade.Window]:
     and recreated. This fixture creates one invisible window that is
     shared across all tests.
     """
-    window = arcade.Window(800, 600, "Test", visible=False, antialiasing=False)
+    window = arcade.Window(800, 600, "Test", visible=True, antialiasing=False)
     window.set_vsync(False)
     yield window
     window.close()
