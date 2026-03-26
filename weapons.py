@@ -1,18 +1,10 @@
 from abc import ABC, abstractmethod
-from enum import Enum
 
 import arcade
 
 from crystal import Crystal
 from direction import Direction
 from enemy import Enemy
-
-
-class ActiveWeapon(Enum):
-    """The weapon the player is wielding."""
-
-    BOOMERANG = 0 # index ; used to know which weapon is being used.
-    SWORD = 1
 
 
 class Weapon(ABC):
@@ -57,29 +49,38 @@ class Weapon(ABC):
 class Loadout:
     """Manages the player's weapons and cycling between them."""
 
-    active_weapon: ActiveWeapon
-    weapons: list[Weapon]
+    active_weapon: type[Weapon]
 
     def __init__(self, weapons: list[Weapon]) -> None:
-        self.active_weapon = ActiveWeapon.BOOMERANG
-        self.weapons = weapons
+        self._weapons: dict[type[Weapon], Weapon] = {type(w): w for w in weapons}
+        self._weapon_order: list[type[Weapon]] = [type(w) for w in weapons]
+        self.active_weapon: type[Weapon] = self._weapon_order[0]
+
+    @property
+    def weapons(self) -> dict[type[Weapon], Weapon]:
+        return self._weapons
 
     @property
     def weapon(self) -> Weapon:
-        return self.weapons[self.active_weapon.value]
+        return self._weapons[self.active_weapon]
 
     @property
     def any_active(self) -> bool:
         """Is a weapon in use currently?"""
-        return any(w.is_active for w in self.weapons)
+        return any(w.is_active for w in self._weapons.values())
+
+    @property
+    def is_sword_active(self) -> bool:
+        from sword import Sword
+
+        return self._weapons[Sword].is_active if Sword in self._weapons else False
 
     def cycle(self) -> None:
         """Switch to the next weapon. Blocked while any weapon is active."""
         if self.any_active:
             return
-        members = list(ActiveWeapon)
-        idx = members.index(self.active_weapon)
-        self.active_weapon = members[(idx + 1) % len(members)]
+        idx = self._weapon_order.index(self.active_weapon)
+        self.active_weapon = self._weapon_order[(idx + 1) % len(self._weapon_order)]
 
     def use(self, x: float, y: float, direction: Direction) -> None:
         """Use the active weapon, blocked if it's active"""

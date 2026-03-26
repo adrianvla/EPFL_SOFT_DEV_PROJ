@@ -135,7 +135,7 @@ class GameView(arcade.View):
             for enemy in self.enemies:
                 enemy.draw()
             # Hide player sprite while sword is swinging (optional enhancement)
-            if not self.loadout.weapons[1].is_active:
+            if not self.loadout.is_sword_active:
                 self.player.draw()
             self.loadout.draw()
 
@@ -164,7 +164,7 @@ class GameView(arcade.View):
 
     def on_update(self, delta_time: float) -> None:
         # Block player movement while sword is swinging (optional enhancement)
-        sword_active = self.loadout.weapons[1].is_active
+        sword_active = self.loadout.is_sword_active
         if not sword_active:
             self.physics_engine.update()
         self.player.on_update(delta_time)

@@ -36,7 +36,7 @@ def _make_spinner_map() -> Map:
 
 def _get_boomerang(view: GameView) -> Boomerang:
     """Extract the Boomerang weapon from the loadout."""
-    weapon = view.loadout.weapons[0]
+    weapon = view.loadout.weapons[Boomerang]
     assert isinstance(weapon, Boomerang)
     return weapon
 
