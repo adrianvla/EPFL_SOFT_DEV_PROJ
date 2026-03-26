@@ -247,3 +247,8 @@ On a utilisé une nouvelle classe Boundary pour tester le bord virtuel de la cha
 Pour plus de flexibilité, on a créé une classe AngledDirection qui est une direction qui n'est pas que Nord Sud Est Ouest, mais marche avec les angles. Ceci est une autre classe, mais utilisée par la chauve souris pour le mouvement.
 
 Il y avait un problème avec la hitbox de l'épée qui était calculée que au 1er frame -> que celle du joueur, donc on l'update à chaque frame.
+
+### Week 6
+On a fait en sorte que boundary marche aussi pour les spinners, car avant ct hardcodé.
+On a donc fait un boundary rectangulaire. Pour le faire dans 1 seule direction, on met les autres à inf et -inf.
+L'animation a aussi du être reset à chaque fois que le joueur utilise l'épée, car elle changait de frame de start car ct pas remis à 0.

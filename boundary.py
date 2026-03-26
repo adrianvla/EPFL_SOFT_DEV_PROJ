@@ -10,6 +10,42 @@ class Boundary(ABC):
         """Return True if the point (x, y) is inside this boundary."""
 
 
+class RectangularBoundary(Boundary):
+    """An axis-aligned rectangular boundary defined by left/right/bottom/top edges."""
+
+    def __init__(self, left: float, right: float, bottom: float, top: float) -> None:
+        self._left = left
+        self._right = right
+        self._bottom = bottom
+        self._top = top
+
+    @property
+    def left(self) -> float:
+        return self._left
+
+    @property
+    def right(self) -> float:
+        return self._right
+
+    @property
+    def bottom(self) -> float:
+        return self._bottom
+
+    @property
+    def top(self) -> float:
+        return self._top
+
+    def contains(self, x: float, y: float) -> bool:
+        return self._left <= x <= self._right and self._bottom <= y <= self._top
+
+    def clamp(self, x: float, y: float) -> tuple[float, float]:
+        """Return (x, y) clamped to the boundary edges."""
+        return (
+            max(self._left, min(x, self._right)),
+            max(self._bottom, min(y, self._top)),
+        )
+
+
 class CircleBoundary(Boundary):
     """A circular boundary defined by a center and radius."""
 

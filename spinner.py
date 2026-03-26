@@ -1,3 +1,6 @@
+from typing import Final
+
+from boundary import Boundary, RectangularBoundary
 from constants import SPINNER_SPEED
 from enemy import Enemy
 from map import Map, compute_spinner_limits
@@ -8,6 +11,8 @@ from utils import grid_to_pixels
 class Spinner(Enemy):
     """An enemy that bounces back and forth along one axis."""
 
+    boundary: Final[Boundary]
+
     def __init__(
         self, x: int, y: int, horizontal: bool, game_map: Map, scale: float
     ) -> None:
@@ -16,42 +21,33 @@ class Spinner(Enemy):
 
         lo, hi = compute_spinner_limits(game_map, x, y, horizontal)
 
-        self.boundary_left = 0.0
-        self.boundary_right = 0.0
-        self.boundary_bottom = 0.0
-        self.boundary_top = 0.0
-
         if horizontal:
             self.change_x = +SPINNER_SPEED
-            self.boundary_left = float(grid_to_pixels(lo))
-            self.boundary_right = float(grid_to_pixels(hi))
+            self.boundary = RectangularBoundary(
+                left=float(grid_to_pixels(lo)),
+                right=float(grid_to_pixels(hi)),
+                bottom=float("-inf"),
+                top=float("inf"),
+            )
         else:
             self.change_y = +SPINNER_SPEED
-            self.boundary_bottom = float(grid_to_pixels(lo))
-            self.boundary_top = float(grid_to_pixels(hi))
+            self.boundary = RectangularBoundary(
+                left=float("-inf"),
+                right=float("inf"),
+                bottom=float(grid_to_pixels(lo)),
+                top=float(grid_to_pixels(hi)),
+            )
 
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)
 
-        self.center_x += self.change_x
-        self.center_y += self.change_y
+        next_x = float(self.center_x) + self.change_x
+        next_y = float(self.center_y) + self.change_y
 
-        br = float(self.boundary_right or 0) # if we don't float this, typecheck.sh will start shrieking about it
-        bl = float(self.boundary_left or 0)
-        bt = float(self.boundary_top or 0)
-        bb = float(self.boundary_bottom or 0)
-
-        # We reverse direction if we hit a boundary.
-        if self.change_x > 0 and self.center_x >= br:
-            self.center_x = br
+        if not self.boundary.contains(next_x, next_y):
+            next_x, next_y = self.boundary.clamp(next_x, next_y)
             self.change_x = -self.change_x
-        elif self.change_x < 0 and self.center_x <= bl:
-            self.center_x = bl
-            self.change_x = -self.change_x
+            self.change_y = -self.change_y
 
-        if self.change_y > 0 and self.center_y >= bt:
-            self.center_y = bt
-            self.change_y = -self.change_y
-        elif self.change_y < 0 and self.center_y <= bb:
-            self.center_y = bb
-            self.change_y = -self.change_y
+        self.center_x = next_x
+        self.center_y = next_y
