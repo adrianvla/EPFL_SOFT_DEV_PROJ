@@ -1,13 +1,15 @@
 from enum import Enum
 from itertools import product
-from typing import Final
+from typing import Final, Any
 
 import networkx as nx
 from math import hypot
 
 from constants import NAVMESH_NODES_PER_CELL, MAP_GRAPH_BAD_BUSH_RADIUS
 from graph_utils import TypeNode, navmesh_positions_in_cell
+from switch_gate_system import SwitchGateSystem, Switch, Gate
 from utils import grid_to_pixels
+import yaml
 
 
 class GridCell(Enum):
@@ -158,12 +160,11 @@ _CHAR_TO_CELL: dict[str, GridCell] = {
 }
 
 
-def load_map_from_string(text: str) -> Map:
-    """Parse a map from a text string with key-value header and ASCII grid."""
+def load_map_from_string(text: str) -> tuple[Map, SwitchGateSystem]:
+    """Parse a map from YAML, then an ASCII string."""
     lines = text.split("\n")
     idx = 0
 
-    config: dict[str, str] = {}
     found_separator = False
     while idx < len(lines):
         line = lines[idx]
@@ -171,17 +172,21 @@ def load_map_from_string(text: str) -> Map:
         if line == "---":
             found_separator = True
             break
-        if ":" not in line:
-            raise InvalidMapFileException(f"Invalid config line: '{line}'")
-        key, sep, value = line.partition(": ")
-        if sep != ": ":
-            raise InvalidMapFileException(
-                f"Invalid config format (expected 'key: value'): '{line}'"
-            )
-        config[key] = value
 
     if not found_separator:
         raise InvalidMapFileException("Missing '---' separator after configuration")
+
+    if idx == 0:
+        raise InvalidMapFileException("Empty map")
+
+    yaml_string: str = "\n".join(lines[: idx - 1])
+    config: dict[str, Any] = yaml.safe_load(yaml_string)
+    switches: list[Any] = config.get("switches", [])
+    gates: list[Any] = config.get("gates", [])
+    if not isinstance(switches, list) or not all(isinstance(s, dict) for s in switches):
+        raise InvalidMapFileException("switches must be a list of objects")
+    if not isinstance(gates, list) or not all(isinstance(g, dict) for g in gates):
+        raise InvalidMapFileException("gates must be a list of objects")
 
     if "width" not in config:
         raise InvalidMapFileException("Missing 'width' in configuration")
@@ -256,10 +261,10 @@ def load_map_from_string(text: str) -> Map:
     # We need grid indexed by y, so reverse
     grid.reverse()
 
-    return Map(w, h, player_x, player_y, grid)
+    return Map(w, h, player_x, player_y, grid), SwitchGateSystem(switches, gates)
 
 
-def load_map_from_file(path: str) -> Map:
+def load_map_from_file(path: str) -> tuple[Map, SwitchGateSystem]:
     with open(path, "r") as f:
         return load_map_from_string(f.read())
 

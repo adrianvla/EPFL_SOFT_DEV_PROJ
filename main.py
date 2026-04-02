@@ -12,7 +12,7 @@ def main() -> None:
     map_path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_MAP_PATH
 
     try:
-        game_map = load_map_from_file(map_path)
+        game_map, sgs = load_map_from_file(map_path)
     except FileNotFoundError:
         print(f"Error: map file '{map_path}' not found.")
         sys.exit(1)
@@ -21,7 +21,7 @@ def main() -> None:
         sys.exit(1)
 
     window = arcade.Window(MAX_WINDOW_WIDTH, MAX_WINDOW_HEIGHT, WINDOW_TITLE)
-    game_view = GameView(game_map)
+    game_view = GameView(game_map, sgs)
     window.show_view(game_view)
     arcade.run()
 

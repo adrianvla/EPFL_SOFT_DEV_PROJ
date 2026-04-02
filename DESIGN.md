@@ -269,3 +269,5 @@ Si vous avez n×n nœuds par cellule, et une carte de taille m×m$, quelle est l
 - Connexions entre noeuds: Chaque noeud a <= 8 voisins → O(m^2 n^2) arêtes au total.
 - Recherche du noeud le plus proche: O(m^2 n^2) pour scanner tous les noeuds, et sinon calcul direct en O(1)
 - Pathfinding Dijkstra: On a V = O(m^2 n^2), E = O(m^2 n^2). Donc c'est en O(V log V + E) = O(m^2 n^2 log(m^2 n^2)) = O(m^2 n^2 log(mn)).
+
+On a choisi pyyaml pour YAML. Utilisé comme `import yaml`.

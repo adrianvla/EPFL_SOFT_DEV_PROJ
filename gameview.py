@@ -20,6 +20,7 @@ from map import GridCell, Map
 from player import Player
 from slime import Slime
 from spinner import Spinner
+from switch_gate_system import SwitchGateSystem
 from sword import Sword
 from textures import TEXTURE_BUSH, TEXTURE_GRASS
 from utils import grid_to_pixels
@@ -58,8 +59,9 @@ class GameView(arcade.View):
     loadout: Final[Loadout]
     score: int
     score_text: arcade.Text
+    SGS: SwitchGateSystem
 
-    def __init__(self, game_map: Map) -> None:
+    def __init__(self, game_map: Map, sgs: SwitchGateSystem) -> None:
         super().__init__()
 
         self.background_color = arcade.csscolor.CORNFLOWER_BLUE
@@ -76,6 +78,7 @@ class GameView(arcade.View):
         self.crystals = []
         self.holes = []
         self.enemies = []
+        self.SGS = sgs
 
         for y in range(game_map.height):
             for x in range(
