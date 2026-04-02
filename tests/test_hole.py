@@ -9,8 +9,9 @@ from constants import TILE_SIZE, HOLE_FALL_DISTANCE
 from utils import grid_to_pixels
 
 
-def _make_hole_map(width: int, height: int, holes: list[tuple[int, int]],
-                   player: tuple[int, int]) -> Map:
+def _make_hole_map(
+    width: int, height: int, holes: list[tuple[int, int]], player: tuple[int, int]
+) -> Map:
     grid = [[GridCell.GRASS] * width for _ in range(height)]
     for hx, hy in holes:
         grid[hy][hx] = GridCell.HOLE
@@ -20,7 +21,7 @@ def _make_hole_map(width: int, height: int, holes: list[tuple[int, int]],
 def test_hole_parsed_from_map_string() -> None:
     # The 'O' character in a map file produces a HOLE cell
     text = "width: 3\nheight: 3\n---\n   \n O \nP  \n---\n"
-    m = load_map_from_string(text)
+    m, _ = load_map_from_string(text)
     assert m.get(1, 1) == GridCell.HOLE
 
 

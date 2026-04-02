@@ -40,7 +40,7 @@ x^  |   v    xxxxxxxxxx        x       x
 x         *                    x   *   x
 x      S    b         S     *  x       x
 x  *   O        *                      x
-x        |                             x
+x         |                            x
 x     xx     s        xs               x
 x  P      *           x       *        x
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx

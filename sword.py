@@ -4,6 +4,7 @@ from constants import SCALE, SWORD_TOTAL_DURATION
 from crystal import Crystal
 from direction import Direction
 from enemy import Enemy
+from switch_gate_system import Switch
 from textures import (
     ANIMATION_SWORD_DOWN,
     ANIMATION_SWORD_LEFT,
@@ -24,6 +25,7 @@ SWORD_ANIMATIONS: dict[Direction, arcade.TextureAnimation] = {
 class Sword(Weapon):
     _timer: float
     _active: bool
+    _hit_switches: set[str]
 
     def __init__(self) -> None:
         self._sprite = arcade.TextureAnimationSprite(
@@ -33,6 +35,7 @@ class Sword(Weapon):
         self._sprite_list.append(self._sprite)
         self._active = False
         self._timer = 0.0
+        self._hit_switches = set()
 
     @property
     def is_active(self) -> bool:
@@ -50,6 +53,7 @@ class Sword(Weapon):
         self._sprite.center_y = y
         self._timer = 0.0
         self._active = True
+        self._hit_switches.clear()
 
     def tick(
         self,
@@ -59,6 +63,7 @@ class Sword(Weapon):
         walls: arcade.SpriteList,
         enemies: list[Enemy],
         crystals: list[Crystal],
+        switches: list[Switch],
     ) -> tuple[list[Enemy], list[Crystal]]:
         if not self._active:
             return [], []
@@ -87,6 +92,14 @@ class Sword(Weapon):
             if not c.collected and arcade.check_for_collision(self._sprite, c):
                 c.collect()
                 collected.append(c)
+
+        for switch in switches:
+            if arcade.check_for_collision(self._sprite, switch):
+                if switch.id not in self._hit_switches:
+                    switch.toggle_state()
+                    self._hit_switches.add(switch.id)
+            else:
+                self._hit_switches.discard(switch.id)
 
         return killed, collected
 

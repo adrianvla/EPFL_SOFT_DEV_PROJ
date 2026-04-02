@@ -83,7 +83,7 @@ class Map:
 
     def __can_go_here(self, x: int, y: int) -> bool:
         cell = self.get(x, y)
-        return cell not in (GridCell.HOLE, GridCell.BUSH)
+        return cell not in (GridCell.HOLE, GridCell.BUSH, GridCell.GATE)
 
     def __cell_navmesh_positions(self, grid_coordinate: int) -> list[float]:
         return navmesh_positions_in_cell(grid_coordinate, NAVMESH_NODES_PER_CELL)
@@ -102,7 +102,11 @@ class Map:
 
                 nearby_bushes = []
                 for dy in (-1, 0, 1):
-                    for dx in (-1, 0, 1): # test only the 3x3 square around the current node
+                    for dx in (
+                        -1,
+                        0,
+                        1,
+                    ):  # test only the 3x3 square around the current node
                         bx, by = x + dx, y + dy
                         if 0 <= bx < self.width and 0 <= by < self.height:
                             if self.get(bx, by) == GridCell.BUSH:
@@ -112,8 +116,9 @@ class Map:
 
                 for local_x, node_x in enumerate(x_positions):
                     for local_y, node_y in enumerate(y_positions):
-                        if any( # skip nodes that are too close to bush
-                            hypot(node_x - bush_x, node_y - bush_y) < MAP_GRAPH_BAD_BUSH_RADIUS
+                        if any(  # skip nodes that are too close to bush
+                            hypot(node_x - bush_x, node_y - bush_y)
+                            < MAP_GRAPH_BAD_BUSH_RADIUS
                             for bush_x, bush_y in nearby_bushes
                         ):
                             continue

@@ -65,6 +65,29 @@ def test_build_grid_graph_skips_holes_and_walls() -> None:
     assert not graph.has_edge(left_of_hole, right_of_hole)
 
 
+def test_build_grid_graph_skips_gates() -> None:
+    game_map = Map(
+        3,
+        3,
+        0,
+        0,
+        [
+            [GridCell.GRASS, GridCell.GRASS, GridCell.GRASS],
+            [GridCell.GRASS, GridCell.GATE, GridCell.GRASS],
+            [GridCell.GRASS, GridCell.GRASS, GridCell.GRASS],
+        ],
+    )
+
+    graph = game_map.graph
+    gate = (grid_to_pixels(1), grid_to_pixels(1))
+    left_of_gate = (grid_to_pixels(0), grid_to_pixels(1))
+    right_of_gate = (grid_to_pixels(2), grid_to_pixels(1))
+
+    assert gate not in graph.nodes
+    assert not graph.has_edge(left_of_gate, gate)
+    assert not graph.has_edge(left_of_gate, right_of_gate)
+
+
 def test_build_grid_graph_skips_nodes_too_close_to_bush_centers() -> None:
     game_map = Map(
         3,

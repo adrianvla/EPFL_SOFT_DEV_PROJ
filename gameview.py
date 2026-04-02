@@ -48,7 +48,8 @@ class GameView(arcade.View):
     player: Final[Player]
 
     grounds: Final[arcade.SpriteList[arcade.Sprite]]
-    walls: Final[arcade.SpriteList[arcade.Sprite]]
+    static_obstacles: Final[arcade.SpriteList[arcade.Sprite]]
+    obstacles: Final[arcade.SpriteList[arcade.Sprite]]
     crystals: Final[list[Crystal]]
     holes: Final[list[Hole]]
     hole_danger_zone: Final[set[tuple[int, int]]]
@@ -61,7 +62,7 @@ class GameView(arcade.View):
     score_text: arcade.Text
     SGS: SwitchGateSystem
 
-    def __init__(self, game_map: Map, sgs: SwitchGateSystem) -> None:
+    def __init__(self, game_map: Map, sgs: SwitchGateSystem | None = None) -> None:
         super().__init__()
 
         self.background_color = arcade.csscolor.CORNFLOWER_BLUE
@@ -74,11 +75,12 @@ class GameView(arcade.View):
         self.player = Player(game_map)
 
         self.grounds = arcade.SpriteList(use_spatial_hash=True)
-        self.walls = arcade.SpriteList(use_spatial_hash=True)
+        self.static_obstacles = arcade.SpriteList(use_spatial_hash=True)
+        self.obstacles = arcade.SpriteList(use_spatial_hash=True)
         self.crystals = []
         self.holes = []
         self.enemies = []
-        self.SGS = sgs
+        self.SGS = sgs if sgs is not None else SwitchGateSystem([], [])
 
         for y in range(game_map.height):
             for x in range(
@@ -93,7 +95,8 @@ class GameView(arcade.View):
                 if cell == GridCell.BUSH:
                     sprite = arcade.Sprite(TEXTURE_BUSH, scale=SCALE)
                     sprite.position = (grid_to_pixels(x), grid_to_pixels(y))
-                    self.walls.append(sprite)
+                    self.static_obstacles.append(sprite)
+                    self.obstacles.append(sprite)
                 elif cell == GridCell.CRYSTAL:
                     crystal = Crystal(x, y, SCALE)
                     self.crystals.append(crystal)
@@ -107,12 +110,20 @@ class GameView(arcade.View):
                     bat = Bat(x, y, SCALE)
                     self.enemies.append(bat)
                 elif cell == GridCell.SLIME:
-                    slime = Slime(x, y, SCALE, game_map, self.player, self.walls)
+                    slime = Slime(
+                        x, y, SCALE, game_map, self.player, lambda: self.obstacles
+                    )
                     self.enemies.append(slime)
+
+        for gate in self.SGS.gates:
+            if gate.is_closed:
+                self.obstacles.append(gate)
 
         self.hole_danger_zone = compute_hole_danger_zone(self.holes)
 
-        self.physics_engine = arcade.PhysicsEngineSimple(self.player.sprite, self.walls)
+        self.physics_engine = arcade.PhysicsEngineSimple(
+            self.player.sprite, self.obstacles
+        )
 
         self.camera = arcade.camera.Camera2D()
 
@@ -136,7 +147,7 @@ class GameView(arcade.View):
 
         with self.camera.activate():
             self.grounds.draw()
-            self.walls.draw()
+            self.static_obstacles.draw()
             self.SGS.draw()
             for hole in self.holes:
                 hole.draw()
@@ -201,9 +212,19 @@ class GameView(arcade.View):
         self.score_text.draw()
 
     def on_update(self, delta_time: float) -> None:
+        self._sync_gate_obstacles()  # before to update entities
         self._update_entities(delta_time)
+        self._sync_gate_obstacles()  # after to ensure that it's updated for the collisions
         self._update_camera()
         self._check_collisions()
+
+    def _sync_gate_obstacles(self) -> None:
+        for gate in self.SGS.gates:
+            in_obstacles = gate in self.obstacles
+            if gate.is_closed and not in_obstacles:
+                self.obstacles.append(gate)
+            elif not gate.is_closed and in_obstacles:
+                self.obstacles.remove(gate)
 
     def _update_entities(self, delta_time: float) -> None:
         # Block player movement while sword is swinging (optional enhancement)
@@ -221,7 +242,13 @@ class GameView(arcade.View):
         # ── Weapon update ──────────────────────────────────────────
         px, py = self.player.pos
         killed, collected = self.loadout.tick(
-            delta_time, px, py, self.walls, self.enemies, self.crystals
+            delta_time,
+            px,
+            py,
+            self.obstacles,
+            self.enemies,
+            self.crystals,
+            self.SGS.switches,
         )
         for s in killed:
             self.enemies.remove(s)
@@ -279,11 +306,11 @@ class GameView(arcade.View):
         # ── Hole collision detection (player falls) ─────────────────
         px, py = self.player.pos
         if (round(px), round(py)) in self.hole_danger_zone:
-            self.window.show_view(GameView(self.map))
+            self.window.show_view(GameView(self.map, self.SGS))
 
     def on_key_press(self, symbol: int, modifiers: int) -> None:
         if symbol == arcade.key.ESCAPE:
-            self.window.show_view(GameView(self.map))
+            self.window.show_view(GameView(self.map, self.SGS))
             return
 
         if symbol == arcade.key.D:

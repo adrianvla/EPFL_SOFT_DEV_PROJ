@@ -5,6 +5,7 @@ import arcade
 from crystal import Crystal
 from direction import Direction
 from enemy import Enemy
+from switch_gate_system import Switch
 
 
 class Weapon(ABC):
@@ -28,6 +29,7 @@ class Weapon(ABC):
         walls: arcade.SpriteList,
         enemies: list[Enemy],
         crystals: list[Crystal],
+        switches: list[Switch],
     ) -> tuple[list[Enemy], list[Crystal]]:
         """Update the weapon state. Return (killed enemies, collected crystals)."""
 
@@ -49,7 +51,9 @@ class Weapon(ABC):
 class Loadout:
     """Manages the player's weapons and cycling between them."""
 
-    active_weapon: type[Weapon] # to switch between weapons, like the class itself (type[Something] is the class).
+    active_weapon: type[
+        Weapon
+    ]  # to switch between weapons, like the class itself (type[Something] is the class).
 
     def __init__(self, weapons: list[Weapon]) -> None:
         self._weapons: dict[type[Weapon], Weapon] = {type(w): w for w in weapons}
@@ -96,10 +100,11 @@ class Loadout:
         walls: arcade.SpriteList,
         enemies: list[Enemy],
         crystals: list[Crystal],
+        switches: list[Switch],
     ) -> tuple[list[Enemy], list[Crystal]]:
         """Tick the active weapon and return (killed enemies, collected crystals)."""
         return self.weapon.tick(
-            delta_time, player_x, player_y, walls, enemies, crystals
+            delta_time, player_x, player_y, walls, enemies, crystals, switches
         )
 
     def draw(self) -> None:

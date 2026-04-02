@@ -271,3 +271,10 @@ Si vous avez n×n nœuds par cellule, et une carte de taille m×m$, quelle est l
 - Pathfinding Dijkstra: On a V = O(m^2 n^2), E = O(m^2 n^2). Donc c'est en O(V log V + E) = O(m^2 n^2 log(m^2 n^2)) = O(m^2 n^2 log(mn)).
 
 On a choisi pyyaml pour YAML. Utilisé comme `import yaml`.
+On a changé dans gameview comment les obstacles marchent. Maintenant il y a obstacles et static_obstacles. Obstacles inclut tous les obstacles comme les gates fermés et static_obstacles. Static obstacles n'inclut que les obstacles comme les murs. Donc obstacles peut changer. On a fait ça pour le pathfinding
+S’il y a n interrupteurs et m portails, et en supposant que chaque condition de portail n’est qu’un unique switch_is_on (pas de and, or, not), quelle est la complexité de traitement des portails à chaque frame ?
+O(m) par frame dans le pire des cas, où m est le nombre de portails. Chaque switch_is_on gate a une sensibilité de taille 1. Quand un switch toggle, Switch.toggle_state() appelle _update_subscribers() sur ses gates respectives, chacunce respectivenement appelle Gate.compute_state() qui fait un get -> O(1). Dans le pire des cas (toutes les gates dépendent du même switch), ça fait O(m).
+_sync_gate_obstacles() itère aussi sur tous les m gates chaque frame pour mettre à jour self.obstacles.
+La seule partie qui touche n est l'initialisation dans _populate_switch_impact_gates() → O(n + m) au démarrage.
+
+Pour dynamiquement passer les obstacles au slime, on a passé une fonction au slime, qui retourne toujours les obstacles à jour.

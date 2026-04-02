@@ -7,6 +7,7 @@ from constants import *
 from crystal import Crystal
 from direction import Direction
 from enemy import Enemy
+from switch_gate_system import Switch
 from textures import ANIMATION_BOOMERANG, TEXTURE_ICON_BOOMERANG
 from weapons import Weapon
 
@@ -26,6 +27,7 @@ class Boomerang(Weapon):
     _distance_travelled: float
     _dx: float
     _dy: float
+    _hit_switches: set[str]
 
     def __init__(self) -> None:
         self._sprite = arcade.TextureAnimationSprite(
@@ -37,6 +39,7 @@ class Boomerang(Weapon):
         self._distance_travelled = 0.0
         self._dx = 0.0
         self._dy = 0.0
+        self._hit_switches = set()
 
     @property
     def is_active(self) -> bool:
@@ -55,6 +58,7 @@ class Boomerang(Weapon):
         self._dx = direction.dx * BOOMERANG_SPEED
         self._dy = direction.dy * BOOMERANG_SPEED
         self._distance_travelled = 0.0
+        self._hit_switches.clear()
         self.state = BoomerangState.LAUNCHING
 
     def tick(
@@ -65,6 +69,7 @@ class Boomerang(Weapon):
         walls: arcade.SpriteList,
         enemies: list[Enemy],
         crystals: list[Crystal],
+        switches: list[Switch],
     ) -> tuple[list[Enemy], list[Crystal]]:
         """Update the boomerang and return (killed enemies, [])."""
         if self.state == BoomerangState.INACTIVE:
@@ -84,6 +89,14 @@ class Boomerang(Weapon):
                 if arcade.check_for_collision(self._sprite, s):
                     killed.add(s)
 
+            for switch in switches:
+                if arcade.check_for_collision(self._sprite, switch):
+                    if switch.id not in self._hit_switches:
+                        switch.toggle_state()
+                        self._hit_switches.add(switch.id)
+                else:
+                    self._hit_switches.discard(switch.id)
+
             if killed or hit_wall or self._distance_travelled >= BOOMERANG_MAX_RANGE:
                 self.state = BoomerangState.RETURNING
 
@@ -102,6 +115,14 @@ class Boomerang(Weapon):
             for s in enemies:
                 if s not in killed and arcade.check_for_collision(self._sprite, s):
                     killed.add(s)
+
+            for switch in switches:
+                if arcade.check_for_collision(self._sprite, switch):
+                    if switch.id not in self._hit_switches:
+                        switch.toggle_state()
+                        self._hit_switches.add(switch.id)
+                else:
+                    self._hit_switches.discard(switch.id)
 
         return list(killed), []
 

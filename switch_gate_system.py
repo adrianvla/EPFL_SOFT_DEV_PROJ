@@ -72,7 +72,9 @@ class Switch(arcade.Sprite):
         self._impacted_gates.add(gate)
 
     def _get_texture(self) -> arcade.Texture:
-        return (TEXTURE_SWITCH_ON if self._state == SwitchState.ON else TEXTURE_SWITCH_OFF)
+        return (
+            TEXTURE_SWITCH_ON if self._state == SwitchState.ON else TEXTURE_SWITCH_OFF
+        )
 
     def draw(self) -> None:
         self.texture = self._get_texture()
@@ -138,7 +140,13 @@ class Gate(arcade.Sprite):
         return GateState.OPEN if evaluate(self.open_if) else GateState.CLOSED
 
     def _get_texture(self) -> arcade.Texture:
-        return (TEXTURE_GATE_OPEN if self.state == GateState.OPEN else TEXTURE_GATE_CLOSED)
+        return (
+            TEXTURE_GATE_OPEN if self.state == GateState.OPEN else TEXTURE_GATE_CLOSED
+        )
+
+    @property
+    def is_closed(self) -> bool:
+        return self.state == GateState.CLOSED
 
     def draw(self) -> None:
         self.texture = self._get_texture()

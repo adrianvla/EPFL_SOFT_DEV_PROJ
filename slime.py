@@ -1,5 +1,6 @@
 import random
 from math import hypot
+from collections.abc import Callable
 from typing import Final
 
 import arcade
@@ -36,7 +37,7 @@ class Slime(Enemy):
         scale: float,
         game_map: Map,
         player: Player,
-        walls: arcade.SpriteList[arcade.Sprite],
+        walls: Callable[[], arcade.SpriteList[arcade.Sprite]],
         rng: random.Random | None = None,
     ) -> None:
         super().__init__(animation=ANIMATION_SLIME, scale=scale)
@@ -45,7 +46,7 @@ class Slime(Enemy):
         self.position = (px, py)
         self._map = game_map
         self.player = player
-        self.walls = walls
+        self._walls = walls
 
         half_size = SLIME_BOUNDARY_SIZE / 2
         self.boundary = RectangularBoundary(
@@ -159,7 +160,7 @@ class Slime(Enemy):
         self.update_animation(delta_time)
 
         if arcade.has_line_of_sight(  # if we can see the player, we set the path to the player
-            (self.center_x, self.center_y), self.player.pos, self.walls
+            (self.center_x, self.center_y), self.player.pos, self._walls()
         ):
             self.__set_path_to(self.player.pos)
         elif not self._path:  # else we pick a random path
