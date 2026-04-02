@@ -137,6 +137,7 @@ class GameView(arcade.View):
         with self.camera.activate():
             self.grounds.draw()
             self.walls.draw()
+            self.SGS.draw()
             for hole in self.holes:
                 hole.draw()
             for crystal in self.crystals:
@@ -173,6 +174,8 @@ class GameView(arcade.View):
                             arcade.color.RED,
                             2,
                         )
+            # After this line you can. Thank you for listening. *D# D# E, D# D# D# D# E, D# D# D# D# E* Only a small percentage of people that watch my videos are actually subscribed. So if you end up liking this video, consider subscribing. It's free and you can always change your mind. Enjoy the video.
+            # Oh you're actually reading this? Mind boggling. Bonkers. Abysmal. while u r here read more about awesome facts about nature here https://cdn.morisinc.net/10-facts-about-nature/
 
         # HUD: draw weapon icon in screen space (outside camera)
         self._draw_hud()
@@ -270,7 +273,7 @@ class GameView(arcade.View):
 
         # ── Enemy collision detection (player dies) ────────────────
         if any(arcade.check_for_collision(self.player.sprite, s) for s in self.enemies):
-            self.window.show_view(GameView(self.map))
+            self.window.show_view(GameView(self.map, self.SGS))
             return
 
         # ── Hole collision detection (player falls) ─────────────────

@@ -21,6 +21,8 @@ class GridCell(Enum):
     HOLE = "hole"
     BAT = "bat"
     SLIME = "slime"
+    SWITCH = "switch"
+    GATE = "gate"
 
 
 class InvalidMapFileException(Exception):
@@ -157,6 +159,8 @@ _CHAR_TO_CELL: dict[str, GridCell] = {
     "v": GridCell.BAT,
     "P": GridCell.GRASS,  # player start is grass underneath
     "b": GridCell.SLIME,
+    "^": GridCell.SWITCH,
+    "|": GridCell.GATE,
 }
 
 
