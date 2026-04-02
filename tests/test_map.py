@@ -1,19 +1,12 @@
 import pytest
+from yaml.scanner import ScannerError
 
 from map import GridCell, InvalidMapFileException, Map, load_map_from_string
 
 
 def test_load_simple_map() -> None:
-    text = (
-        "width: 5\n"
-        "height: 3\n"
-        "---\n"
-        "xxxxx\n"
-        "x P x\n"
-        "xxxxx\n"
-        "---\n"
-    )
-    m = load_map_from_string(text)
+    text = "width: 5\nheight: 3\n---\nxxxxx\nx P x\nxxxxx\n---\n"
+    m, _ = load_map_from_string(text)
     assert m.width == 5
     assert m.height == 3
     assert m.player_start_x == 2
@@ -28,32 +21,16 @@ def test_load_simple_map() -> None:
 
 
 def test_load_map_with_crystals_and_spinners() -> None:
-    text = (
-        "width: 5\n"
-        "height: 3\n"
-        "---\n"
-        "x*sSx\n"
-        "x P x\n"
-        "xxxxx\n"
-        "---\n"
-    )
-    m = load_map_from_string(text)
+    text = "width: 5\nheight: 3\n---\nx*sSx\nx P x\nxxxxx\n---\n"
+    m, _ = load_map_from_string(text)
     assert m.get(1, 2) == GridCell.CRYSTAL
     assert m.get(2, 2) == GridCell.SPINNER_H
     assert m.get(3, 2) == GridCell.SPINNER_V
 
 
 def test_short_lines_padded_with_grass() -> None:
-    text = (
-        "width: 5\n"
-        "height: 3\n"
-        "---\n"
-        "xxxxx\n"
-        "xP\n"
-        "xxxxx\n"
-        "---\n"
-    )
-    m = load_map_from_string(text)
+    text = "width: 5\nheight: 3\n---\nxxxxx\nxP\nxxxxx\n---\n"
+    m, _ = load_map_from_string(text)
     assert m.player_start_x == 1
     assert m.player_start_y == 1
     # Padded positions should be grass
@@ -62,16 +39,8 @@ def test_short_lines_padded_with_grass() -> None:
 
 
 def test_empty_line_is_all_grass() -> None:
-    text = (
-        "width: 3\n"
-        "height: 3\n"
-        "---\n"
-        "xxx\n"
-        "\n"
-        "xPx\n"
-        "---\n"
-    )
-    m = load_map_from_string(text)
+    text = "width: 3\nheight: 3\n---\nxxx\n\nxPx\n---\n"
+    m, _ = load_map_from_string(text)
     # Middle row (y=1) is all grass
     for x in range(3):
         assert m.get(x, 1) == GridCell.GRASS
@@ -109,7 +78,7 @@ def test_negative_height() -> None:
 
 def test_missing_first_separator() -> None:
     text = "width: 3\nheight: 3\nxxx\nxPx\nxxx\n---\n"
-    with pytest.raises(InvalidMapFileException):
+    with pytest.raises(ScannerError):
         load_map_from_string(text)
 
 
@@ -151,7 +120,7 @@ def test_multiple_players() -> None:
 
 def test_out_of_bounds_get() -> None:
     text = "width: 3\nheight: 1\n---\nxPx\n---\n"
-    m = load_map_from_string(text)
+    m, _ = load_map_from_string(text)
     with pytest.raises(IndexError):
         m.get(5, 0)
     with pytest.raises(IndexError):

@@ -50,3 +50,15 @@
 - Added `RectangularBoundary`; spinners now use `Boundary` for movement
 - Add clamp method to Boundary and implement in RectangularBoundary. Clamp used because spinner's checks work by checking if it went too far, and then clamps it.
 - Added bat test
+
+### Week 7 — 2026-04-02
+- Added slime enemy with pathfinding: uses Dijkstra on the navmesh graph to navigate, follows player when in line of sight, picks random destinations otherwise
+- Subdivided navmesh: navmesh nodes are now placed per cell corner rather than per tile, giving more granular pathfinding
+- Implemented switch and gate system with YAML map configuration (`switches:` and `gates:` sections in `.txt` map files)
+- `Switch` and `Gate` extend `arcade.Sprite` so they render via sprite lists; `draw()` updated to use persistent sprite + `SpriteList` instead of per-frame `sprite.draw()` which doesn't exist
+- Closed gates block player movement via `PhysicsEngineSimple`; open gates let the player pass; gates are always obstacles in the blob navmesh (graph node excluded in `Map.__can_go_here`)
+- Only closed gates block blob line of sight (`arcade.has_line_of_sight`) via dynamic `GameView.obstacles` list
+- Weapon-switch interaction: sword and boomerang toggle switches on contact (edge-triggered per weapon, not per frame)
+- Fixed stale obstacle reference in `Slime`: changed `walls: SpriteList` constructor param to `walls: Callable[[], SpriteList]` so slime always reads the current obstacle list each frame
+- Cleaned up wall-list architecture: replaced `walls` + `wall_sprites` split with `static_obstacles` (always-rendered static blockers) + `obstacles` (actual collision/LoS blockers that sync with gate state)
+- Fixed `GameView` restart paths to consistently pass `self.SGS` (was crashing with bare `GameView(self.map)`)

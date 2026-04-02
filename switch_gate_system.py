@@ -46,7 +46,7 @@ class Switch(arcade.Sprite):
         self._draw_list = arcade.SpriteList()
         self._draw_list.append(self)
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash(self.id)
 
     def get_state(self) -> SwitchState:
