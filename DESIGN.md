@@ -260,4 +260,7 @@ xxxxxxxxxx
 On a créé le test pour la chauve-souris, et comme ça elle 
 
 ### Week 7
-On implémente le slime, qui bouge 
+On implémente le slime.
+Qu’avez-vous choisi comme type de nœud TypeNoeud ? Pourquoi ? Le TypeNode est un type alias pour tuple[int,int], car c'est comme des coordonnées x et y la position du node, et car c'est hashable.
+À quel niveau traitez-vous la construction du navmesh (dans Map, dans votre map reader, dans la gestion des blobs, etc.), et où le stockez-vous ? Pourquoi ces choix ? On le traite dans la classe Map, puisque c'est qqch qui se passe avec la map et qui se crée que quand la map change => dans Map.
+La logique de fonctionnement du déplacement du blob est expliquée dans la classe Slime. En ensemble, on change la destination dynamiquement à chaque Node de notre chemin qui est updaté dynamiquement.

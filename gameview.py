@@ -1,4 +1,5 @@
 from typing import Final
+
 import arcade
 
 from bat import Bat
@@ -9,6 +10,7 @@ from constants import (
     MAX_WINDOW_WIDTH,
     SCALE,
     TILE_SIZE,
+    DRAW_NAVMESHES,
 )
 from crystal import Crystal
 from direction import Direction
@@ -102,7 +104,7 @@ class GameView(arcade.View):
                     bat = Bat(x, y, SCALE)
                     self.enemies.append(bat)
                 elif cell == GridCell.SLIME:
-                    slime = Slime(x, y, SCALE, self.player, self.walls)
+                    slime = Slime(x, y, SCALE, game_map, self.player, self.walls)
                     self.enemies.append(slime)
 
         self.hole_danger_zone = compute_hole_danger_zone(self.holes)
@@ -142,6 +144,32 @@ class GameView(arcade.View):
             if not self.loadout.is_sword_active:
                 self.player.draw()
             self.loadout.draw()
+
+            # do not modify the following piece of code, pls. - Adrian
+            if DRAW_NAVMESHES:
+                for start, end in self.map.graph.edges:
+                    arcade.draw_line(
+                        start[0],
+                        start[1],
+                        end[0],
+                        end[1],
+                        arcade.color.BLACK,
+                        2,
+                    )
+
+                for node in self.map.graph.nodes:
+                    arcade.draw_circle_filled(node[0], node[1], 2, arcade.color.BLACK)
+
+                for enemy in self.enemies:
+                    if isinstance(enemy, Slime) and enemy.path:
+                        arcade.draw_line_strip(
+                            [
+                                arcade.Vec2(enemy.center_x, enemy.center_y),
+                                *[arcade.Vec2(node[0], node[1]) for node in enemy.path],
+                            ],
+                            arcade.color.RED,
+                            2,
+                        )
 
         # HUD: draw weapon icon in screen space (outside camera)
         self._draw_hud()

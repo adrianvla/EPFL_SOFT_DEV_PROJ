@@ -3,10 +3,13 @@ from math import hypot
 from typing import Final
 
 import arcade
+import networkx as nx
 
 from boundary import Boundary, RectangularBoundary
-from constants import SLIME_BOUNDARY_SIZE, SLIME_SPEED
+from constants import SLIME_BOUNDARY_SIZE, SLIME_SPEED, TILE_SIZE
 from enemy import Enemy
+from graph_utils import TypeNode
+from map import Map
 from player import Player
 from textures import ANIMATION_SLIME
 from utils import grid_to_pixels
@@ -15,16 +18,19 @@ from utils import grid_to_pixels
 class Slime(Enemy):
     """A slime, will pathfind to the player. Will move"""
 
-    position: tuple[int, int]
-    destination: tuple[int, int]
+    destination: tuple[float, float]
     boundary: Final[Boundary]
     _rng: random.Random
+    _map: Final[Map]
+    _path: list[TypeNode]
+    _goal: TypeNode | None
 
     def __init__(
         self,
         x: int,
         y: int,
         scale: float,
+        game_map: Map,
         player: Player,
         walls: arcade.SpriteList[arcade.Sprite],
         rng: random.Random | None = None,
@@ -33,6 +39,7 @@ class Slime(Enemy):
         px = grid_to_pixels(x)
         py = grid_to_pixels(y)
         self.position = (px, py)
+        self._map = game_map
         self.player = player
         self.walls = walls
 
@@ -44,21 +51,103 @@ class Slime(Enemy):
             top=py + half_size,
         )
         self._rng = rng if rng is not None else random.Random()
-        self.destination = self.__choose_new_destination()
+        self._path = []
+        self._goal = None
+        self.destination = (float(px), float(py))
+        self.__pick_random_path()
 
-    def __choose_new_destination(self) -> tuple[int, int]:
-        while True:
-            x, y = (
-                self._rng.randint(-10, 10) + self.center_x,
-                self._rng.randint(-10, 10) + self.center_y,
-            )
-            x, y = self.boundary.clamp(x, y)
+    @property
+    def path(self) -> list[TypeNode]:
+        return self._path
 
-            if x != self.center_x or y != self.center_y:
-                return x, y
+    def __nearest_node(self, x: float, y: float) -> TypeNode: # self explanatory
+        grid_x = round((x - TILE_SIZE / 2) / TILE_SIZE)
+        grid_y = round((y - TILE_SIZE / 2) / TILE_SIZE)
+        grid_x = max(0, min(grid_x, self._map.width - 1))
+        grid_y = max(0, min(grid_y, self._map.height - 1))
+
+        node = (grid_to_pixels(grid_x), grid_to_pixels(grid_y))
+        if node in self._map.graph:
+            return node
+
+        return min(
+            self._map.graph.nodes,
+            key=lambda candidate: hypot(candidate[0] - x, candidate[1] - y),
+        )
+
+    def __path_anchor(self) -> tuple[TypeNode, list[TypeNode]]: # returns the first node of the path and the rest of the path that should be completed to not make the slime go back
+        if self._path and (self.center_x, self.center_y) != self.destination:
+            return self._path[0], [self._path[0]]
+
+        start = self.__nearest_node(self.center_x, self.center_y)
+        if (self.center_x, self.center_y) != start:
+            return start, [start]
+
+        return start, []
+
+    def __set_path_to(self, destination: tuple[float, float]) -> None:
+        start, prefix = self.__path_anchor() # when the player decides to move, the path may be recalculated and the slime may return to it's original path position. Because of this, we must make logic like this to remove the first position in the path
+        goal = self.__nearest_node(*destination)
+        if goal == self._goal and self._path:
+            return
+
+        try:
+            path = nx.dijkstra_path(self._map.graph, start, goal, weight="weight") # "weight" is the attr we used to add weights to our edges in Map's __build_graph
+        except nx.NetworkXNoPath, nx.NodeNotFound: # we didn't find anything, so just no path no goal
+            self._path = []
+            self._goal = None
+            self.destination = (self.center_x, self.center_y)
+            return
+
+        self._goal = goal
+        self._path = prefix + path[1:] # we remove the first position of the path and replace it with the second one, to not make the slime go backwards
+
+        if self._path: # if we have a path, we set the destination to the first node of the path
+            next_node = self._path[0]
+            self.destination = (float(next_node[0]), float(next_node[1]))
+        else: # else we don't go anywhere
+            self.destination = (self.center_x, self.center_y)
+
+    def __pick_random_path(self) -> None:
+        current_node = self.__nearest_node(self.center_x, self.center_y)
+        candidates = [ # list of nodes that are in the boundary and not the current node
+            node
+            for node in self._map.graph.nodes
+            if node != current_node and self.boundary.contains(node[0], node[1])
+        ]
+
+        if not candidates:
+            self._path = []
+            self._goal = None
+            self.destination = (self.center_x, self.center_y)
+            return
+
+        node = self._rng.choice(candidates)
+        self.__set_path_to((float(node[0]), float(node[1])))
+
+    def __advance_path(self) -> None:
+        if not self._path:
+            self.destination = (self.center_x, self.center_y)
+            return
+
+        if (self.center_x, self.center_y) == self.destination:
+            self._path.pop(0)
+            if self._path:
+                next_node = self._path[0]
+                self.destination = (float(next_node[0]), float(next_node[1]))
+            else:
+                self._goal = None
+                self.destination = (self.center_x, self.center_y)
 
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)
+
+        if arcade.has_line_of_sight( # if we can see the player, we set the path to the player
+            (self.center_x, self.center_y), self.player.pos, self.walls
+        ):
+            self.__set_path_to(self.player.pos)
+        elif not self._path: # else we pick a random path
+            self.__pick_random_path()
 
         remaining_x = self.destination[0] - self.center_x
         remaining_y = self.destination[1] - self.center_y
@@ -70,14 +159,8 @@ class Slime(Enemy):
         else:
             scale = SLIME_SPEED / distance
             self.center_x += remaining_x * scale
-            self.center_y += remaining_y * scale
+            self.center_y += remaining_y * scale # go to the destination
 
-        if (  # it reached its destination
-            self.center_x == self.destination[0]
-            and self.center_y == self.destination[1]
-        ):
-            self.destination = self.__choose_new_destination()
-        if (  # sees the player
-            arcade.has_line_of_sight(self.position, self.player.pos, self.walls)
-        ):
-            self.destination = self.player.pos
+        self.__advance_path()
+        if not self._path and (self.center_x, self.center_y) == self.destination: # if we are at the destination and there is no path, we pick a new path
+            self.__pick_random_path()

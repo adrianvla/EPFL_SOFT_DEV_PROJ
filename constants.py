@@ -1,3 +1,5 @@
+from typing import Final
+
 WINDOW_TITLE = "Adventure"
 """Title of the main window."""
 
@@ -57,3 +59,6 @@ SLIME_BOUNDARY_SIZE = 7 * TILE_SIZE
 
 SLIME_SPEED = 1
 """Slime speed"""
+
+DRAW_NAVMESHES: Final[bool] = True
+"""Whether to draw navmeshes. Kills performance when True."""

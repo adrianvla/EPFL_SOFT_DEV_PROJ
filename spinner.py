@@ -14,6 +14,10 @@ class Spinner(Enemy):
     """An enemy that bounces back and forth along one axis."""
 
     boundary: Final[Boundary]
+    center_x: float
+    center_y: float
+    change_x: float
+    change_y: float
 
     def __init__(
         self, x: int, y: int, horizontal: bool, game_map: Map, scale: float

@@ -1,6 +1,12 @@
 from enum import Enum
 from typing import Final
 
+import networkx as nx
+from math import hypot
+
+from graph_utils import TypeNode
+from utils import grid_to_pixels
+
 
 class GridCell(Enum):
     GRASS = "grass"
@@ -25,6 +31,7 @@ class Map:
     _player_start_x: Final[int]
     _player_start_y: Final[int]
     _grid: Final[list[list[GridCell]]]
+    _graph: nx.Graph[TypeNode]
 
     def __init__(
         self,
@@ -39,6 +46,7 @@ class Map:
         self._player_start_x = player_start_x
         self._player_start_y = player_start_y
         self._grid = [row[:] for row in grid]
+        self._graph = self.__build_graph()
 
     @property
     def width(self) -> int:
@@ -56,12 +64,50 @@ class Map:
     def player_start_y(self) -> int:
         return self._player_start_y
 
+    @property
+    def graph(self) -> nx.Graph[TypeNode]:
+        return self._graph
+
     def get(self, x: int, y: int) -> GridCell:
         if x < 0 or x >= self._width or y < 0 or y >= self._height:
             raise IndexError(
                 f"Grid coordinates ({x}, {y}) out of bounds for {self._width}x{self._height} map"
             )
         return self._grid[y][x]
+
+    def __can_go_here(self, x: int, y: int) -> bool:
+        cell = self.get(x, y)
+        return cell not in (GridCell.HOLE, GridCell.BUSH)
+
+    def __build_graph(self) -> nx.Graph[TypeNode]:
+        graph: nx.Graph[TypeNode] = nx.Graph()
+
+        for y in range(self.height):
+            for x in range(self.width):
+                if not self.__can_go_here(x, y):
+                    continue
+
+                node = (grid_to_pixels(x), grid_to_pixels(y))
+                graph.add_node(node)
+
+                neighbors_to_add: list[tuple[int, int]] = []
+
+                if x > 0:
+                    neighbors_to_add.append((x - 1, y))
+                if y > 0:
+                    neighbors_to_add.append((x, y - 1))
+                if x > 0 and y > 0:
+                    neighbors_to_add.append((x - 1, y - 1))
+                if x < self.width - 1 and y > 0:
+                    neighbors_to_add.append((x + 1, y - 1))
+
+                for neighbor_x, neighbor_y in neighbors_to_add:
+                    if not self.__can_go_here(neighbor_x, neighbor_y):
+                        continue
+
+                    graph.add_edge(node,(grid_to_pixels(neighbor_x), grid_to_pixels(neighbor_y)), weight=hypot(neighbor_x - x, neighbor_y - y))
+
+        return graph
 
 
 _CHAR_TO_CELL: dict[str, GridCell] = {
@@ -73,7 +119,7 @@ _CHAR_TO_CELL: dict[str, GridCell] = {
     "O": GridCell.HOLE,
     "v": GridCell.BAT,
     "P": GridCell.GRASS,  # player start is grass underneath
-    "b": GridCell.SLIME
+    "b": GridCell.SLIME,
 }
 
 
