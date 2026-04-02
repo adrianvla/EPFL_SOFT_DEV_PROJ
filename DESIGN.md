@@ -258,3 +258,6 @@ xxxxxx  xx
 →ici
 xxxxxxxxxx
 On a créé le test pour la chauve-souris, et comme ça elle 
+
+### Week 7
+On implémente le slime, qui bouge 

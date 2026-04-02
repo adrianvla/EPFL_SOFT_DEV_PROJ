@@ -51,3 +51,9 @@ BAT_BOUNDARY_RADIUS = 5 * TILE_SIZE
 
 BAT_CHANGE_DIRECTION_PROBABILITY = 0.05
 """Probability of the bat changing direction after each frame."""
+
+SLIME_BOUNDARY_SIZE = 7 * TILE_SIZE
+"""Slime boundary size"""
+
+SLIME_SPEED = 1
+"""Slime speed"""

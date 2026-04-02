@@ -1,6 +1,7 @@
 import random
 from typing import Final
 
+import arcade
 import math
 
 from boundary import Boundary, CircleBoundary
@@ -18,6 +19,8 @@ class Bat(Enemy):
     boundary: Final[Boundary]
     direction: AngledDirection
     _rng: random.Random
+    center_x: float
+    center_y: float
 
     def __init__(
         self, x: int, y: int, scale: float, rng: random.Random | None = None
@@ -30,12 +33,13 @@ class Bat(Enemy):
 
         self.boundary: Boundary = CircleBoundary(px, py, BAT_BOUNDARY_RADIUS)
         self.direction = AngledDirection(0.0)  # starts heading east
-        self._rng = rng if rng is not None else random.Random() #to choose the seed if we need to
+        self._rng = (
+            rng if rng is not None else random.Random()
+        )  # to choose the seed if we need to
 
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)
 
-        # --- STUB: replace with proper erratic movement ---
         next_x = float(self.center_x) + self.direction.dx * BAT_SPEED
         next_y = float(self.center_y) + self.direction.dy * BAT_SPEED
 

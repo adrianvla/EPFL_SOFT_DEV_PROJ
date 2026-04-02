@@ -1,14 +1,14 @@
 import math
-from enum import Enum
+from enum import Enum, auto
 
 
 class Direction(Enum):
     """Cardinal directions used for player facing and movement."""
 
-    NORD = 0
-    EST = 1
-    SUD = 2
-    OUEST = 3
+    NORD = auto()
+    EST = auto()
+    SUD = auto()
+    OUEST = auto()
 
     @property
     def dx(self) -> int:

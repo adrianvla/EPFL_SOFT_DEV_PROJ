@@ -16,6 +16,7 @@ from enemy import Enemy
 from hole import Hole, compute_hole_danger_zone
 from map import GridCell, Map
 from player import Player
+from slime import Slime
 from spinner import Spinner
 from sword import Sword
 from textures import TEXTURE_BUSH, TEXTURE_GRASS
@@ -100,6 +101,9 @@ class GameView(arcade.View):
                 elif cell == GridCell.BAT:
                     bat = Bat(x, y, SCALE)
                     self.enemies.append(bat)
+                elif cell == GridCell.SLIME:
+                    slime = Slime(x, y, SCALE, self.player, self.walls)
+                    self.enemies.append(slime)
 
         self.hole_danger_zone = compute_hole_danger_zone(self.holes)
 

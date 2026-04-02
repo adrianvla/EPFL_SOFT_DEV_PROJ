@@ -10,7 +10,7 @@ x     xxx *   xx                       x
 x                            xxx       x
 x       v    xxxxxxxxxx        x       x
 x         *                    x   *   x
-x      S              S     *  x       x
+x      S    b         S     *  x       x
 x  *   O        *                      x
 x                                      x
 x     xx     s        xs               x

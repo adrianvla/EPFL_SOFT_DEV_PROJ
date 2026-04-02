@@ -1,5 +1,5 @@
 import math
-from enum import Enum
+from enum import Enum, auto
 
 import arcade
 
@@ -14,9 +14,9 @@ from weapons import Weapon
 class BoomerangState(Enum):
     """Possible states of the boomerang projectile."""
 
-    INACTIVE = 0
-    LAUNCHING = 1
-    RETURNING = 2
+    INACTIVE = auto()
+    LAUNCHING = auto()
+    RETURNING = auto()
 
 
 class Boomerang(Weapon):
