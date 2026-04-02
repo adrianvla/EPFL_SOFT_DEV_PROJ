@@ -60,5 +60,10 @@ SLIME_BOUNDARY_SIZE = 7 * TILE_SIZE
 SLIME_SPEED = 1
 """Slime speed"""
 
-DRAW_NAVMESHES: Final[bool] = True
+NAVMESH_NODES_PER_CELL = 3
+"""Odd number of evenly spaced navmesh nodes per cell side."""
+
+DRAW_NAVMESHES: Final[bool] = False
 """Whether to draw navmeshes. Kills performance when True."""
+
+MAP_GRAPH_BAD_BUSH_RADIUS: Final[float] = TILE_SIZE

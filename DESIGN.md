@@ -264,3 +264,8 @@ On implémente le slime.
 Qu’avez-vous choisi comme type de nœud TypeNoeud ? Pourquoi ? Le TypeNode est un type alias pour tuple[int,int], car c'est comme des coordonnées x et y la position du node, et car c'est hashable.
 À quel niveau traitez-vous la construction du navmesh (dans Map, dans votre map reader, dans la gestion des blobs, etc.), et où le stockez-vous ? Pourquoi ces choix ? On le traite dans la classe Map, puisque c'est qqch qui se passe avec la map et qui se crée que quand la map change => dans Map.
 La logique de fonctionnement du déplacement du blob est expliquée dans la classe Slime. En ensemble, on change la destination dynamiquement à chaque Node de notre chemin qui est updaté dynamiquement.
+Si vous avez n×n nœuds par cellule, et une carte de taille m×m$, quelle est la complexité de vos différents algorithmes ?
+- Gen. graphe: O(m^2 n^2) — chaque cellule teste <=9 voisins pour les bush
+- Connexions entre noeuds: Chaque noeud a <= 8 voisins → O(m^2 n^2) arêtes au total.
+- Recherche du noeud le plus proche: O(m^2 n^2) pour scanner tous les noeuds, et sinon calcul direct en O(1)
+- Pathfinding Dijkstra: On a V = O(m^2 n^2), E = O(m^2 n^2). Donc c'est en O(V log V + E) = O(m^2 n^2 log(m^2 n^2)) = O(m^2 n^2 log(mn)).

@@ -1,10 +1,12 @@
 from enum import Enum
+from itertools import product
 from typing import Final
 
 import networkx as nx
 from math import hypot
 
-from graph_utils import TypeNode
+from constants import NAVMESH_NODES_PER_CELL, MAP_GRAPH_BAD_BUSH_RADIUS
+from graph_utils import TypeNode, navmesh_positions_in_cell
 from utils import grid_to_pixels
 
 
@@ -79,33 +81,66 @@ class Map:
         cell = self.get(x, y)
         return cell not in (GridCell.HOLE, GridCell.BUSH)
 
+    def __cell_navmesh_positions(self, grid_coordinate: int) -> list[float]:
+        return navmesh_positions_in_cell(grid_coordinate, NAVMESH_NODES_PER_CELL)
+
     def __build_graph(self) -> nx.Graph[TypeNode]:
         graph: nx.Graph[TypeNode] = nx.Graph()
+        nodes_by_index: dict[tuple[int, int], TypeNode] = {}
 
         for y in range(self.height):
             for x in range(self.width):
                 if not self.__can_go_here(x, y):
                     continue
 
-                node = (grid_to_pixels(x), grid_to_pixels(y))
-                graph.add_node(node)
+                x_positions = self.__cell_navmesh_positions(x)
+                y_positions = self.__cell_navmesh_positions(y)
 
-                neighbors_to_add: list[tuple[int, int]] = []
+                nearby_bushes = []
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1): # test only the 3x3 square around the current node
+                        bx, by = x + dx, y + dy
+                        if 0 <= bx < self.width and 0 <= by < self.height:
+                            if self.get(bx, by) == GridCell.BUSH:
+                                nearby_bushes.append(
+                                    (grid_to_pixels(bx), grid_to_pixels(by))
+                                )
 
-                if x > 0:
-                    neighbors_to_add.append((x - 1, y))
-                if y > 0:
-                    neighbors_to_add.append((x, y - 1))
-                if x > 0 and y > 0:
-                    neighbors_to_add.append((x - 1, y - 1))
-                if x < self.width - 1 and y > 0:
-                    neighbors_to_add.append((x + 1, y - 1))
+                for local_x, node_x in enumerate(x_positions):
+                    for local_y, node_y in enumerate(y_positions):
+                        if any( # skip nodes that are too close to bush
+                            hypot(node_x - bush_x, node_y - bush_y) < MAP_GRAPH_BAD_BUSH_RADIUS
+                            for bush_x, bush_y in nearby_bushes
+                        ):
+                            continue
 
-                for neighbor_x, neighbor_y in neighbors_to_add:
-                    if not self.__can_go_here(neighbor_x, neighbor_y):
-                        continue
+                        node = (node_x, node_y)
+                        graph.add_node(node)
+                        nodes_by_index[
+                            (
+                                x * NAVMESH_NODES_PER_CELL + local_x,
+                                y * NAVMESH_NODES_PER_CELL + local_y,
+                            )
+                        ] = node
 
-                    graph.add_edge(node,(grid_to_pixels(neighbor_x), grid_to_pixels(neighbor_y)), weight=hypot(neighbor_x - x, neighbor_y - y))
+        for index_x, index_y in nodes_by_index:
+            node_x, node_y = nodes_by_index[(index_x, index_y)]
+            for dx, dy in product((-1, 0, 1), repeat=2):
+                if dx == 0 and dy == 0:
+                    continue
+
+                neighbor_index = (index_x + dx, index_y + dy)
+                neighbor = nodes_by_index.get(neighbor_index)
+                if neighbor is None:
+                    continue
+                if neighbor_index < (index_x, index_y):
+                    continue
+
+                graph.add_edge(
+                    (node_x, node_y),
+                    neighbor,
+                    weight=hypot(neighbor[0] - node_x, neighbor[1] - node_y),
+                )
 
         return graph
 
