@@ -39,7 +39,7 @@ class Map:
     _grid: Final[list[list[GridCell]]]
     _graph: nx.Graph[TypeNode]
 
-    def __init__(
+    def __init__(  
         self,
         width: int,
         height: int,
@@ -89,8 +89,8 @@ class Map:
         return navmesh_positions_in_cell(grid_coordinate, NAVMESH_NODES_PER_CELL)
 
     def __build_graph(self) -> nx.Graph[TypeNode]:
-        graph: nx.Graph[TypeNode] = nx.Graph()
-        nodes_by_index: dict[tuple[int, int], TypeNode] = {}
+        graph: nx.Graph[TypeNode] = nx.Graph() # A NetworkX graph that will hold all walkable positions and their connections.
+        nodes_by_index: dict[tuple[int, int], TypeNode] = {} # A dictionary to map grid cell + local navmesh indices to the actual node in pixel coordinates.
 
         for y in range(self.height):
             for x in range(self.width):

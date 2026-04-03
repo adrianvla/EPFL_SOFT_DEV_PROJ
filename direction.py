@@ -72,7 +72,7 @@ class AngledDirection:
         return AngledDirection(self._angle + math.pi)
 
     def __add__(self, other: "AngledDirection | float") -> "AngledDirection":
-        if isinstance(other, AngledDirection):
+        if isinstance(other, AngledDirection): # Type check
             return AngledDirection(self._angle + other._angle)
         return AngledDirection(self._angle + other)
 

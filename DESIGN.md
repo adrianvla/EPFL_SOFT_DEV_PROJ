@@ -157,6 +157,34 @@ Parses a text format with `key: value` config lines (width, height), then a `---
 Scans outward from a spinner's position along its axis to find the nearest bush or map edge in each direction, returning `(lo, hi)` grid bounds.
 ### MAP_DECOUVERTE
 A hard-coded 40×20 map with border bushes, a few interior bushes, and three crystals.
+---
+### get
+Method to access a grid celle. It raises an error if the coordinates are out of bounds.
+### __can_go_here
+It returns `True` if the tile is walkable (i.e. is not a hole, bush or a gate).
+### __cell_navmesh_positions
+It returns the set of points or small areas inside walkable space that the player can walk.
+### __build_graph
+First we create a NetworkX graph that will hold all walkable positions and their connections and a dictionnary to map grid cell + local navmesh indices to the actual node in pixel coordinates.
+Then we loop over every tile in the map and we skip tiles taht are blocked (by holes, bushes, gates).
+Then we divide the tile into sub-points along x and y axes.
+We look at the 3x3 square around the current tile and check if a neighbor is a bush. If it is the case, we store the bush's pixel coordinates. _This is to avoid placing navmesh nodes too close to bushses later._
+We the loop over all sub-points the the current tile and check if the node is too close to a bush using _hypot_ (a distance formula). If yes, we skip the node. Otherwise, we add the node to the graph. We also store the node in `nodes_by_index` using unique grid and local indices.
+Then, for each navmesh node, we check all 8 neighbords, if a neighbord doesn't exist, we just skip it. We want to add edges that connect different nodes. We only add edges once between pairs of points. The edge weight equals to the _hypot_ distance between them. This builds a connected graph of walkable positions for pathfinding, where edges represent possible movements.
+### _CHAR_TO_CELL
+It converts ASCII characters in the map file into GridCell types.
+### load_map_from_string
+We split the input text into lines and loops until it finds the first ---, which separates YAML config from the ASCII map. It raises an error if no separator is found.
+*ENSUITE JE NE COMRPENDS PAS CE QU'IL SE PASSE*
+We read the ASCII map lines until the next --- terminator. Each character in these lines corresponds to a GridCell. We ensure the number of rows matches the height from the YAML config.
+The next step is to convert characters to GridCell.
+We loop over each row and character and converts ASCII characters to GridCell using `_CHAR_TO_CELL`. We also detects player start position "P". We also pad rows with spaces if shorter than width!
+Then, since ASCII map is top-to-bottom and Python list indexing is bottom-to-top, we reverse so that grid[y][x] matches correct coordinates.
+### load_mapa_from_file
+It opens the file at the given path in read mode. Then, the method `load_map_from_string` does the job.
+### compute_spinner_limits
+If the movement is horizontal, towards the left: We start at the spinner's current x position. We move to the left (x-1, x-2, ...) until it hits a bush or reaches the left edge of the map. `left` is the farthest left spinner can go.
+We do the same for the other three directions and return the horizontal and vertical ranges for horizontal and vertical spinners, respectively
 
 # gameview.py
 How are sprites managed? When are on_draw and on_update called? How does keyboard input work?
