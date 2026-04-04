@@ -288,6 +288,38 @@ We compute the distance to the current destination node using the _hypot_ distan
 We move the slime towards the desinnation at `SLIME_SPEED`. If the distance is smaller than `SLIME_SPEED`, we just jumpt to the destination.
 We check if the slime reached the current node. If yes, we move to the next node in the path (or stop if no more nodes). If the slime finished its path and isn't moving, we pick a new random path.
 
+# switch_gate_system.py
+## Switch
+_Purpose : This class represents a switch in the game that the player can activate or desactivate. Each switch can affect one or more gates._
+### __hash__
+This method makes the switch hashable.
+### get_state
+It returns the current state of the gate: ON or OFF.
+### set_state
+_Purpose: this method updates the state._
+It refreshes the texture so the sprite visually changes. It updates subscribers also, i.e. notifies imapcted gates.
+### toggle_state
+It flips the switch from ON to OFF or OFF to ON.
+It then updates the texture and notifies the impacted gates.
+### _update_subscribers
+Whenever the swtich changes, every gate that depends on it update/recalculates its state.
+### subscribe
+We add a gate to the `impacted_gates` set.
+### _get_texture
+It returns the corresponding image for the sprite depending on whether the switch is ON or OFF.
+### draw
+It ensures the correct texture is displayed. It is the method which draws the switch sprite on the screen.
+## Gate
+### __hash__
+It makes the gate hashable.
+### _compute_sensitivity
+_Purpose: To identify all the switches that can affect the state of this gate._
+We first create an empty set `r`that will store all switch IDs found.
+We then check if `conditions` is a list. If yes, we loop through each item and we recursively call `_computes_sensitivity` on each item and add all the found switches to `r`. If not, we loopo through each key-value pair in the dictionnary. If the key is `"switch_is_on"`, it means that this condition depedns on a switch and we add `value` into the set `r`. If they key is something else, the value might contain some conditions. Therefore, we recursively call `_compute_sensitivity`on the `value`.
+### compute_state
+_Purpose: To determine whether a gate should be OPEN or CLOSED based on the current states of the switches._
+
+
 
 # "Question de design"
 ### Week 4
