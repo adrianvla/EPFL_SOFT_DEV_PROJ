@@ -245,6 +245,49 @@ Then for each enemy, we check if it was killed. If so, we append it to the `kill
 ### draw
 It draws the sword only when it is active.
 
+# slime.py
+### @property, path
+It returns a list of nodes which will be the route that the slime will follow, i.e. it gives access to the slimes's current path.
+### __nearest_node
+_Purpose: Given any position (x, y) (in pixels), we find the closest valid navmesh node._
+We first convert a pixel position into a "navmesh coordinate" by rounding to the nearest valid navmesh position.
+Then we build a tuple representing this closest node in the graph. If this node actually exists in the navmesh graph, we return this node immediately. If not, we search through all nodes in the graph and pick the closest one using the _hypot_ distance.
+### __path_anchor
+_Purpose: This method decides from where should we start a new path and if we should we keep part of the old path to avoid weird movement (like going backwards)._
+If there is already a path and the slime has not yet reached the current target node, then the slime has to move towards the next node. In that case, we return the next node and keep track of it in the path.
+If however the slime is not on a node, we first search for the nearest node. _Indeed, pathfinding works only on nodes._ 
+Finally, if the node is already perfectly on a navmesh node, there is no need for correction.
+In short:
+- If the slime is moving: continue forward
+- If the slime is not on a node: snap to node
+- If the slime is already aligned: start normally
+### __set_path_to
+_Purpose: Compute a path from the slime to a destination._
+We convert the target position into a valid navmesh node, because pathfinding uses only valid nodes.
+If we are already going to the goal and we already have a path, we do nothing.
+Otherwise we compute path with `dijkstra` by finding the shortest path from start to goal. To do so, we use `weight` which represents the distance between nodes. If no path exists or the node is invalid, the slime stops moving.
+We compute the path by concatenating `prefix` and `path[1:]`. We remove `path[0]` because we are already at the starting position (to avoid backward movements). The `prefix` is to preserve smooth movement.
+If we have a path, we take the first node in the path and set it as an immediate target (tje slime moves node by node).
+If there is no path, the slime stays where it is.
+### __pick_random_path_
+_Purpose: This method is used to make the slime move "randomly"._
+We first find the closest navmesh node to the slime.
+We then take all nodes from the navmesh and keep only those that are not the current position and that are not inside the slime's allowed movement area, i.e. we compute a list of nodes the slime can randomly move to. If there are no such nodes, then we do nothing.
+We choose one random node from the previously obtained candidates and compute the full path to that node.
+### __advance_path
+_Purpose: This method is responsible for moving the slime along its current path. It updates the slime’s destination to the next node in the path whenever it reaches the current destination._
+If the slime has no path, it just stays in place.
+If the slime reaches its current destination node, remove that node from `_path` because we are done.
+If there are more nodes in the path, we set the next node as the new destination.
+If we do not have any destination, we do nothing.
+### on_update
+_Purpose: This method runs every frame and is responsible for moving the slime and updating its behavior._
+We first update the slime’s animation based on the frame time.
+We then check if the slime can "see" the player. If yes, we set a path towards the player and if not and the slime has no path, we just pick a random path.
+We compute the distance to the current destination node using the _hypot_ distance.
+We move the slime towards the desinnation at `SLIME_SPEED`. If the distance is smaller than `SLIME_SPEED`, we just jumpt to the destination.
+We check if the slime reached the current node. If yes, we move to the next node in the path (or stop if no more nodes). If the slime finished its path and isn't moving, we pick a new random path.
+
 
 # "Question de design"
 ### Week 4

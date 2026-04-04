@@ -92,7 +92,7 @@ class Slime(Enemy):
         return start, []
 
     def __set_path_to(self, destination: tuple[float, float]) -> None:
-        start, prefix = (
+        start, prefix = ( #prefix is a small piece of path to preserve smooth movement.
             self.__path_anchor()
         )  # when the player decides to move, the path may be recalculated and the slime may return to it's original path position. Because of this, we must make logic like this to remove the first position in the path
         goal = self.__nearest_node(*destination)
