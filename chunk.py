@@ -15,7 +15,7 @@ class Chunk:
     def __init__(self, chunk_x: int, chunk_y: int, grid: list[list[GridCell]]) -> None:
         self._chunk_x = chunk_x
         self._chunk_y = chunk_y
-        self._grid = [row[:] for row in grid]
+        self._grid = [row.copy() for row in grid]
 
     @property
     def chunk_x(self) -> int:
