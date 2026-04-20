@@ -4,7 +4,7 @@ from map import Map, GridCell
 
 
 class InfiniteMapGenerator:
-    """Combine chunks from memory into a playable map."""
+    """Reconstruct a playable map from chunks stored in memory."""
 
     def __init__(self, chunk_memory: ChunkMemory) -> None:
         self.chunk_memory = chunk_memory
@@ -16,7 +16,7 @@ class InfiniteMapGenerator:
         for y in range(height):
             row = []
             for x in range(width):
-                # Cells belongs to which chunk ?
+                # Which chunk
                 chunk_x = x // Chunk.CHUNK_SIZE
                 chunk_y = y // Chunk.CHUNK_SIZE
                 
