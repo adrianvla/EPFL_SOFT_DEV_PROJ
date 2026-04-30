@@ -74,4 +74,4 @@ CHUNK_SIZE: Final[int] = 16
 MAP_GENERATION_SEED: Final[int] = 42
 """Seed for the map generation."""
 
-MAP_GENERATION_RADIUS: Final[int] = 2
+MAP_GENERATION_RADIUS: Final[int] = 1

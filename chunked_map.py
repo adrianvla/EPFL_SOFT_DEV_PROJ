@@ -1,4 +1,4 @@
-from typing import Final
+from typing import Final, Callable
 import random
 
 from chunk import Chunk
@@ -9,9 +9,7 @@ from map import GridCell, Map
 def _generate_cell(
         chunk_x: int, chunk_y: int, local_x: int, local_y: int
 ) -> GridCell:
-    """Decide what type of tile to place at this position (grass, bush, crystal...)."""
     random.seed(MAP_GENERATION_SEED + chunk_x * 1000 + chunk_y * 10000 + local_x * 7 + local_y * 13)
-
     rand = random.random()
     if rand < 0.6:
         return GridCell.GRASS
@@ -22,27 +20,19 @@ def _generate_cell(
 
 
 class ChunkedMapManager:
-    """Chunks are generated and stored in memory."""
-
     _memory: dict[tuple[int, int], Chunk]
     _chunk_size: Final[int] = CHUNK_SIZE
-    _new_chunks: list[tuple[int, int]]
+    on_map_update: Callable[[Map], None] | None = None
 
     def __init__(self) -> None:
         self._memory = {}
-        self._new_chunks = []
-
-
-    @property
-    def new_chunks(self) -> list[tuple[int, int]]:
-        return self._new_chunks.copy()
 
     def update(self, player_position: tuple[float, float]) -> None:
-        """Update chunks around the player position."""
-        self._new_chunks.clear()
         px, py = player_position
         player_chunk_x = int(px // (self._chunk_size * TILE_SIZE))
         player_chunk_y = int(py // (self._chunk_size * TILE_SIZE))
+
+        new_chunks: list[tuple[int, int]] = []
 
         for dy in range(-MAP_GENERATION_RADIUS, MAP_GENERATION_RADIUS + 1):
             for dx in range(-MAP_GENERATION_RADIUS, MAP_GENERATION_RADIUS + 1):
@@ -51,8 +41,11 @@ class ChunkedMapManager:
                 if (chunk_x, chunk_y) not in self._memory:
                     chunk = self._generate_chunk(chunk_x, chunk_y)
                     self._memory[(chunk_x, chunk_y)] = chunk
-                    self._new_chunks.append((chunk_x, chunk_y))
-                    print(f"Chunk ({chunk_x},{chunk_y}) generated")
+                    new_chunks.append((chunk_x, chunk_y))
+
+        if new_chunks and self.on_map_update is not None:
+            new_map = self.build_map()
+            self.on_map_update(new_map)
 
     def build_map(self) -> Map:
         """Build a Map from all chunks currently in memory."""
@@ -76,12 +69,10 @@ class ChunkedMapManager:
             world_y_offset = (cy - min_cy) * self._chunk_size
             for local_y in range(self._chunk_size):
                 for local_x in range(self._chunk_size):
-                    # Flip y so Map's y=0 is the bottom
                     map_y = world_y_offset + (self._chunk_size - 1 - local_y)
                     map_x = world_x_offset + local_x
                     grid[map_y][map_x] = chunk.get(local_x, local_y)
 
-        # Player start at center of chunk (0, 0) if it exists
         if (0, 0) in self._memory:
             player_start_x = -min_cx * self._chunk_size + self._chunk_size // 2
             player_start_y = -min_cy * self._chunk_size + self._chunk_size // 2
@@ -92,7 +83,6 @@ class ChunkedMapManager:
         return Map(width, height, player_start_x, player_start_y, grid)
 
     def _generate_chunk(self, chunk_x: int, chunk_y: int) -> Chunk:
-        """Build a 16x16 zone by creating each tile one by one."""
         grid = []
         for local_y in range(self._chunk_size):
             row = []
@@ -100,21 +90,16 @@ class ChunkedMapManager:
                 cell = _generate_cell(chunk_x, chunk_y, local_x, local_y)
                 row.append(cell)
             grid.append(row)
-        
         return Chunk(chunk_x, chunk_y, grid)
 
     def get(self, chunk_x: int, chunk_y: int) -> Chunk | None:
-        """Get a chunk by its coordinates."""
         return self._memory.get((chunk_x, chunk_y))
 
     def clear_memory(self) -> None:
-        """Clear all stored chunks from memory."""
         self._memory.clear()
-        self._instructions.clear()
-        self._new_chunks.clear()
 
     @classmethod
-    def from_map(cls, game_map: Map) -> ChunkedMapManager:
+    def from_map(cls, game_map: Map) -> "ChunkedMapManager":
         cmm = cls()
         for chunk_y in range((game_map.height + CHUNK_SIZE - 1) // CHUNK_SIZE):
             for chunk_x in range((game_map.width + CHUNK_SIZE - 1) // CHUNK_SIZE):
