@@ -381,3 +381,9 @@ _sync_gate_obstacles() itère aussi sur tous les m gates chaque frame pour mettr
 La seule partie qui touche n est l'initialisation dans _populate_switch_impact_gates() → O(n + m) au démarrage.
 
 Pour dynamiquement passer les obstacles au slime, on a passé une fonction au slime, qui retourne toujours les obstacles à jour.
+
+### Week 10
+On a décidé de faire ces extensions:
+epfl soft dev proj
+- map infinie
+- 4 types de cristaux, (4 colors), qui font des trucs différents.

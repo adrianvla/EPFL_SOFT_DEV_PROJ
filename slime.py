@@ -26,7 +26,7 @@ class Slime(Enemy):
     destination: tuple[float, float]
     boundary: Final[Boundary]
     _rng: random.Random
-    _map: Final[Map]
+    _map: Map
     _path: list[TypeNode]
     _goal: TypeNode | None
 
@@ -155,6 +155,18 @@ class Slime(Enemy):
             else:
                 self._goal = None
                 self.destination = (self.center_x, self.center_y)
+
+    def update_map(
+        self,
+        game_map: Map,
+        player: Player,
+        walls: Callable[[], arcade.SpriteList[arcade.Sprite]],
+    ) -> None:
+        self._map = game_map
+        self.player = player
+        self._walls = walls
+        self._path = []
+        self._goal = None
 
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)

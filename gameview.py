@@ -62,7 +62,13 @@ class GameView(arcade.View):
     score_text: arcade.Text
     SGS: SwitchGateSystem
 
-    def __init__(self, game_map: Map, sgs: SwitchGateSystem | None = None) -> None:
+    def __init__(
+        self,
+        game_map: Map,
+        sgs: SwitchGateSystem | None = None,
+        *,
+        preserve_state_from: GameView | None = None,
+    ) -> None:
         super().__init__()
 
         self.background_color = arcade.csscolor.CORNFLOWER_BLUE
@@ -127,16 +133,46 @@ class GameView(arcade.View):
 
         self.camera = arcade.camera.Camera2D()
 
-        self.loadout = Loadout([Boomerang(), Sword()])
-        self.score = 0
-        self.score_text = arcade.Text(
-            "Score: 0",
-            HUD_ICON_MARGIN,
-            HUD_ICON_MARGIN,
-            arcade.color.WHITE,
-            font_size=14,
-            bold=True,
-        )
+        if preserve_state_from is not None:
+            self.loadout = preserve_state_from.loadout
+            self.score = preserve_state_from.score
+            self.score_text = arcade.Text(
+                f"Score: {self.score}",
+                HUD_ICON_MARGIN,
+                HUD_ICON_MARGIN,
+                arcade.color.WHITE,
+                font_size=14,
+                bold=True,
+            )
+            self.camera.position = preserve_state_from.camera.position
+            self.player.sprite.center_x, self.player.sprite.center_y = (
+                preserve_state_from.player.pos
+            )
+            self.player.facing = preserve_state_from.player.facing
+            self.player.pressed_directions = list(
+                preserve_state_from.player.pressed_directions
+            )
+            self.player.change_x = preserve_state_from.player.change_x
+            self.player.change_y = preserve_state_from.player.change_y
+
+            self.enemies.clear()
+            for enemy in preserve_state_from.enemies:
+                if isinstance(enemy, Spinner):
+                    enemy.update_map(game_map)
+                elif isinstance(enemy, Slime):
+                    enemy.update_map(game_map, self.player, lambda: self.obstacles)
+                self.enemies.append(enemy)
+        else:
+            self.loadout = Loadout([Boomerang(), Sword()])
+            self.score = 0
+            self.score_text = arcade.Text(
+                "Score: 0",
+                HUD_ICON_MARGIN,
+                HUD_ICON_MARGIN,
+                arcade.color.WHITE,
+                font_size=14,
+                bold=True,
+            )
 
     def on_show_view(self) -> None:
         self.window.width = min(MAX_WINDOW_WIDTH, self.world_width)
@@ -313,6 +349,11 @@ class GameView(arcade.View):
             self.window.show_view(GameView(self.map, self.SGS))
             return
 
+        if symbol == arcade.key.T: # test swapping map, must not restart the game
+            print("Swap")
+            self.swap_in_new_game_map(self.map)
+            return
+
         if symbol == arcade.key.D:
             px, py = self.player.pos
             self.loadout.use(px, py, self.player.facing)
@@ -330,3 +371,7 @@ class GameView(arcade.View):
         direction = KEY_TO_DIRECTION.get(symbol)
         if direction is not None:
             self.player.on_direction_release(direction)
+
+    def swap_in_new_game_map(self, new_map: Map) -> None:
+        new_view = GameView(new_map, self.SGS, preserve_state_from=self)
+        self.window.show_view(new_view)

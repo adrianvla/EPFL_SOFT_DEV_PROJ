@@ -29,7 +29,7 @@ class InvalidMapFileException(Exception):
     pass
 
 
-class Map:
+class Map: # const
     """Immutable representation of a parsed game map."""
 
     _width: Final[int]
@@ -102,11 +102,7 @@ class Map:
 
                 nearby_bushes = []
                 for dy in (-1, 0, 1):
-                    for dx in (
-                        -1,
-                        0,
-                        1,
-                    ):  # test only the 3x3 square around the current node
+                    for dx in (-1, 0, 1):  # test only the 3x3 square around the current node
                         bx, by = x + dx, y + dy
                         if 0 <= bx < self.width and 0 <= by < self.height:
                             if self.get(bx, by) == GridCell.BUSH:
@@ -286,30 +282,22 @@ def compute_spinner_limits(
     Returns (lo, hi) grid coordinates for the spinner's movement range.
     """
     if horizontal:
-        left = x
-        for lx in range(x - 1, -1, -1):
-            if game_map.get(lx, y) == GridCell.BUSH:
-                break
-            left = lx
-
-        right = x
-        for rx in range(x + 1, game_map.width):
-            if game_map.get(rx, y) == GridCell.BUSH:
-                break
-            right = rx
-
-        return (left, right)
+        start, fixed, size = x, y, game_map.width
+        get = lambda c, f: game_map.get(c, f)
     else:
-        bottom = y
-        for by in range(y - 1, -1, -1):
-            if game_map.get(x, by) == GridCell.BUSH:
-                break
-            bottom = by
+        start, fixed, size = y, x, game_map.height
+        get = lambda c, f: game_map.get(f, c)
 
-        top = y
-        for ty in range(y + 1, game_map.height):
-            if game_map.get(x, ty) == GridCell.BUSH:
-                break
-            top = ty
+    lo = start
+    for c in range(start - 1, -1, -1):
+        if get(c, fixed) == GridCell.BUSH:
+            break
+        lo = c
 
-        return (bottom, top)
+    hi = start
+    for c in range(start + 1, size):
+        if get(c, fixed) == GridCell.BUSH:
+            break
+        hi = c
+
+    return (lo, hi)

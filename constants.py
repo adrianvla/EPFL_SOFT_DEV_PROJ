@@ -67,3 +67,8 @@ DRAW_NAVMESHES: Final[bool] = False
 """Whether to draw navmeshes. Kills performance when True."""
 
 MAP_GRAPH_BAD_BUSH_RADIUS: Final[float] = TILE_SIZE
+
+CHUNK_SIZE: Final[int] = 16
+"""Size of a chunk in tiles."""
+
+MAP_GENERATION_SEED: Final[int] = 42

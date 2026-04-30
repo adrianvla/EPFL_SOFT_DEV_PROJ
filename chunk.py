@@ -1,12 +1,11 @@
 from typing import Final
 
+from constants import CHUNK_SIZE
 from map import GridCell
 
 
 class Chunk:
     """Immutable 16x16 chunk of tiles."""
-
-    CHUNK_SIZE: Final[int] = 16
 
     _chunk_x: Final[int]
     _chunk_y: Final[int]
@@ -26,8 +25,8 @@ class Chunk:
         return self._chunk_y
 
     def get(self, local_x: int, local_y: int) -> GridCell:
-        if local_x < 0 or local_x >= self.CHUNK_SIZE or local_y < 0 or local_y >= self.CHUNK_SIZE:
+        if local_x < 0 or local_x >= CHUNK_SIZE or local_y < 0 or local_y >= CHUNK_SIZE:
             raise IndexError(
-                f"Local chunk coordinates ({local_x}, {local_y}) out of bounds for {self.CHUNK_SIZE}x{self.CHUNK_SIZE} chunk"
+                f"Local chunk coordinates ({local_x}, {local_y}) out of bounds for {CHUNK_SIZE}x{CHUNK_SIZE} chunk"
             )
         return self._grid[local_y][local_x]

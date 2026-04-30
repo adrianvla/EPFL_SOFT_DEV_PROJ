@@ -3,7 +3,7 @@ from typing import Final
 import arcade
 
 from boundary import Boundary, RectangularBoundary
-from constants import SPINNER_SPEED
+from constants import SPINNER_SPEED, TILE_SIZE
 from enemy import Enemy
 from map import Map, compute_spinner_limits
 from textures import ANIMATION_SPINNER
@@ -13,7 +13,8 @@ from utils import grid_to_pixels
 class Spinner(Enemy):
     """An enemy that bounces back and forth along one axis."""
 
-    boundary: Final[Boundary]
+    boundary: Boundary
+    _horizontal: bool
     center_x: float
     center_y: float
     change_x: float
@@ -24,6 +25,7 @@ class Spinner(Enemy):
     ) -> None:
         super().__init__(animation=ANIMATION_SPINNER, scale=scale)
         self.position = (grid_to_pixels(x), grid_to_pixels(y))
+        self._horizontal = horizontal
 
         lo, hi = compute_spinner_limits(game_map, x, y, horizontal)
 
@@ -37,6 +39,25 @@ class Spinner(Enemy):
             )
         else:
             self.change_y = +SPINNER_SPEED
+            self.boundary = RectangularBoundary(
+                left=float("-inf"),
+                right=float("inf"),
+                bottom=float(grid_to_pixels(lo)),
+                top=float(grid_to_pixels(hi)),
+            )
+
+    def update_map(self, game_map: Map) -> None:
+        gx = round((self.center_x - TILE_SIZE // 2) / TILE_SIZE)
+        gy = round((self.center_y - TILE_SIZE // 2) / TILE_SIZE)
+        lo, hi = compute_spinner_limits(game_map, gx, gy, self._horizontal)
+        if self._horizontal:
+            self.boundary = RectangularBoundary(
+                left=float(grid_to_pixels(lo)),
+                right=float(grid_to_pixels(hi)),
+                bottom=float("-inf"),
+                top=float("inf"),
+            )
+        else:
             self.boundary = RectangularBoundary(
                 left=float("-inf"),
                 right=float("inf"),
