@@ -1,5 +1,6 @@
 import arcade
 
+from chunked_map import ChunkedMapManager
 from constants import TILE_SIZE
 from gameview import GameView
 from map import GridCell, Map
@@ -23,7 +24,7 @@ def _make_gate_view(window: arcade.Window) -> tuple[GameView, SwitchGateSystem]:
         switches=[{"id": "a", "x": 1, "y": 1, "state": "off"}],
         gates=[{"x": 2, "y": 1, "open_if": {"switch_is_on": "a"}}],
     )
-    view = GameView(game_map, sgs)
+    view = GameView(game_map, sgs, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
     return view, sgs
 

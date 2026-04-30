@@ -2,13 +2,13 @@ import math
 
 import arcade
 
+from chunked_map import ChunkedMapManager
 from constants import PLAYER_MOVEMENT_SPEED
 from gameview import GameView
 from map import GridCell, Map
 
 
 def _make_open_map(player: tuple[int, int] = (2, 2)) -> Map:
-    """Build a 10x10 map with border bushes and open interior for movement tests."""
     w, h = 10, 10
     grid = [[GridCell.GRASS] * w for _ in range(h)]
     for x in range(w):
@@ -20,10 +20,15 @@ def _make_open_map(player: tuple[int, int] = (2, 2)) -> Map:
     return Map(w, h, player[0], player[1], grid)
 
 
-def test_opposite_key_overlap(window: arcade.Window) -> None:
-    # Press RIGHT, press LEFT, release RIGHT -> player should still move LEFT
-    view = GameView(_make_open_map())
+def _make_view(window: arcade.Window) -> GameView:
+    game_map = _make_open_map()
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
+    return view
+
+
+def test_opposite_key_overlap(window: arcade.Window) -> None:
+    view = _make_view(window)
 
     view.on_key_press(arcade.key.RIGHT, 0)
     assert view.player.change_x > 0
@@ -39,9 +44,7 @@ def test_opposite_key_overlap(window: arcade.Window) -> None:
 
 
 def test_opposite_key_overlap_vertical(window: arcade.Window) -> None:
-    # Press UP, press DOWN, release UP -> player should still move DOWN
-    view = GameView(_make_open_map())
-    window.show_view(view)
+    view = _make_view(window)
 
     view.on_key_press(arcade.key.UP, 0)
     assert view.player.change_y > 0
@@ -57,9 +60,7 @@ def test_opposite_key_overlap_vertical(window: arcade.Window) -> None:
 
 
 def test_diagonal_movement(window: arcade.Window) -> None:
-    # Pressing RIGHT + UP should result in both change_x > 0 and change_y > 0
-    view = GameView(_make_open_map())
-    window.show_view(view)
+    view = _make_view(window)
 
     view.on_key_press(arcade.key.RIGHT, 0)
     view.on_key_press(arcade.key.UP, 0)
@@ -76,9 +77,8 @@ def test_diagonal_movement(window: arcade.Window) -> None:
 
 
 def test_diagonal_speed_is_normalized(window: arcade.Window) -> None:
-    # Press RIGHT + UP: diagonal speed must equal PLAYER_MOVEMENT_SPEED
-    view = GameView(_make_open_map())
-    window.show_view(view)
+    view = _make_view(window)
+
     view.on_key_press(arcade.key.RIGHT, 0)
     view.on_key_press(arcade.key.UP, 0)
     speed = math.hypot(view.player.change_x, view.player.change_y)

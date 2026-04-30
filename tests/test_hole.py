@@ -3,6 +3,7 @@
 import arcade
 import math
 
+from chunked_map import ChunkedMapManager
 from gameview import GameView
 from map import GridCell, Map, load_map_from_string
 from constants import TILE_SIZE, HOLE_FALL_DISTANCE
@@ -29,7 +30,7 @@ def test_player_falls_into_hole(window: arcade.Window) -> None:
     # Player standing on a hole center should die
     # Player starts at (2,1), hole at (2,1) — same position
     m = _make_hole_map(5, 3, [(2, 1)], (2, 1))
-    view = GameView(m)
+    view = GameView(m, chunked_map_manager=ChunkedMapManager.from_map(m))
     window.show_view(view)
 
     # One frame is enough — player is exactly on the hole
@@ -44,7 +45,7 @@ def test_player_walks_between_holes_with_gap(window: arcade.Window) -> None:
     # Holes at x=1 and x=3, player walks on x=2 (grass between them)
     # Distance from (2,1) to each hole center = 1 tile = 32px > 16
     m = _make_hole_map(5, 3, [(1, 1), (3, 1)], (2, 1))
-    view = GameView(m)
+    view = GameView(m, chunked_map_manager=ChunkedMapManager.from_map(m))
     window.show_view(view)
 
     # Run a few frames — player stays at (2,1), should not fall
@@ -57,7 +58,7 @@ def test_player_cannot_pass_between_adjacent_holes(window: arcade.Window) -> Non
     # Holes at x=1 and x=2, player starts at y=0 (safe) and moves up to y=1
     # Midpoint between hole centers at x=1.5 is 0.5 * 32 = 16px from each — exactly ≤ 16
     m = _make_hole_map(5, 3, [(1, 1), (2, 1)], (1, 0))
-    view = GameView(m)
+    view = GameView(m, chunked_map_manager=ChunkedMapManager.from_map(m))
     window.show_view(view)
 
     # Move player to exactly between the two holes
@@ -76,7 +77,7 @@ def test_player_cannot_pass_between_adjacent_holes(window: arcade.Window) -> Non
 def test_hole_distance_just_outside(window: arcade.Window) -> None:
     # Player at distance > 16 from hole center should survive
     m = _make_hole_map(5, 3, [(2, 1)], (0, 0))
-    view = GameView(m)
+    view = GameView(m, chunked_map_manager=ChunkedMapManager.from_map(m))
     window.show_view(view)
 
     # Place player just outside fallradius  (17px away horizontally)
@@ -92,7 +93,7 @@ def test_hole_distance_just_outside(window: arcade.Window) -> None:
 def test_hole_distance_exactly_16(window: arcade.Window) -> None:
     # Player at exactly 16px from hole center should fall
     m = _make_hole_map(5, 3, [(2, 1)], (0, 0))
-    view = GameView(m)
+    view = GameView(m, chunked_map_manager=ChunkedMapManager.from_map(m))
     window.show_view(view)
 
     hole_cx = grid_to_pixels(2)

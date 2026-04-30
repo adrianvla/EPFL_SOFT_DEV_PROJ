@@ -1,6 +1,7 @@
 import sys
 import arcade
 
+from chunked_map import ChunkedMapManager
 from constants import MAX_WINDOW_HEIGHT, MAX_WINDOW_WIDTH, WINDOW_TITLE
 from gameview import GameView
 from map import InvalidMapFileException, load_map_from_file
@@ -21,7 +22,8 @@ def main() -> None:
         sys.exit(1)
 
     window = arcade.Window(MAX_WINDOW_WIDTH, MAX_WINDOW_HEIGHT, WINDOW_TITLE)
-    game_view = GameView(game_map, sgs)
+    cmm = ChunkedMapManager.from_map(game_map)
+    game_view = GameView(game_map, sgs, chunked_map_manager=cmm)
     window.show_view(game_view)
     arcade.run()
 

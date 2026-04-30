@@ -1,5 +1,6 @@
 import arcade
 
+from chunked_map import ChunkedMapManager
 from gameview import GameView
 from map import GridCell, Map
 from utils import grid_to_pixels
@@ -27,7 +28,7 @@ def _make_crystal_map() -> Map:
 
 def test_collect_crystal(window: arcade.Window) -> None:
     game_map = _make_crystal_map()
-    view = GameView(game_map)
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
 
     assert len(view.crystals) == 1
@@ -43,7 +44,7 @@ def test_crystal_count_does_not_change_without_collection(
     window: arcade.Window,
 ) -> None:
     game_map = _make_crystal_map()
-    view = GameView(game_map)
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
 
     assert len(view.crystals) == 1

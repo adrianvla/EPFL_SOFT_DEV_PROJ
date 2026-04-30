@@ -2,6 +2,7 @@
 
 import arcade
 
+from chunked_map import ChunkedMapManager
 from gameview import GameView
 from map import GridCell, Map
 from utils import grid_to_pixels
@@ -23,7 +24,7 @@ def _make_spinner_death_map() -> Map:
 
 def test_spinner_kills_player(window: arcade.Window) -> None:
     game_map = _make_spinner_death_map()
-    view = GameView(game_map)
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
 
     # Place player directly on the spinner
@@ -39,7 +40,7 @@ def test_spinner_kills_player(window: arcade.Window) -> None:
 
 def test_spinner_does_not_kill_at_distance(window: arcade.Window) -> None:
     game_map = _make_spinner_death_map()
-    view = GameView(game_map)
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
 
     # Player stays at start position, far from spinner

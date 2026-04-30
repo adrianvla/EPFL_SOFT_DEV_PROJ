@@ -3,6 +3,7 @@
 import arcade
 
 from boomerang import Boomerang, BoomerangState
+from chunked_map import ChunkedMapManager
 from gameview import GameView
 from map import GridCell, Map
 
@@ -42,7 +43,8 @@ def _get_boomerang(view: GameView) -> Boomerang:
 
 
 def test_launch_sets_state(window: arcade.Window) -> None:
-    view = GameView(_make_boomerang_map())
+    game_map = _make_boomerang_map()
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
 
     assert _get_boomerang(view).state == BoomerangState.INACTIVE
@@ -52,7 +54,8 @@ def test_launch_sets_state(window: arcade.Window) -> None:
 
 
 def test_double_launch_ignored(window: arcade.Window) -> None:
-    view = GameView(_make_boomerang_map())
+    game_map = _make_boomerang_map()
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
 
     view.on_key_press(arcade.key.D, 0)
@@ -66,7 +69,8 @@ def test_double_launch_ignored(window: arcade.Window) -> None:
 
 
 def test_boomerang_returns_after_max_range(window: arcade.Window) -> None:
-    view = GameView(_make_boomerang_map())
+    game_map = _make_boomerang_map()
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
 
     # Face right, then let on_update process the facing change
@@ -83,7 +87,7 @@ def test_boomerang_returns_after_max_range(window: arcade.Window) -> None:
 
 def test_boomerang_kills_spinner(window: arcade.Window) -> None:
     game_map = _make_spinner_map()
-    view = GameView(game_map)
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
 
     assert len(view.enemies) == 1
@@ -101,7 +105,8 @@ def test_boomerang_kills_spinner(window: arcade.Window) -> None:
 
 
 def test_boomerang_hits_wall_and_returns(window: arcade.Window) -> None:
-    view = GameView(_make_boomerang_map())
+    game_map = _make_boomerang_map()
+    view = GameView(game_map, chunked_map_manager=ChunkedMapManager.from_map(game_map))
     window.show_view(view)
 
     # Face right, let on_update process facing, then launch
