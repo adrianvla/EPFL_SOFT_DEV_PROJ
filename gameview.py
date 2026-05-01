@@ -64,6 +64,8 @@ class GameView(arcade.View):
     score_text: arcade.Text
     SGS: SwitchGateSystem
     chunked_map_manager: ChunkedMapManager | None # or else tests break, we want to have a toggleable infinite map
+    _minimap_chunk_text: arcade.Text
+    _minimap_pos_text: arcade.Text
 
     def __init__(
         self,
@@ -123,6 +125,23 @@ class GameView(arcade.View):
                 bold=True,
             )
 
+        self._minimap_chunk_text = arcade.Text(
+            "",
+            0,
+            0,
+            arcade.color.WHITE,
+            font_size=10,
+            anchor_x="right",
+        )
+        self._minimap_pos_text = arcade.Text(
+            "",
+            0,
+            0,
+            arcade.color.WHITE,
+            font_size=10,
+            anchor_x="right",
+        )
+
         self.grounds = arcade.SpriteList(use_spatial_hash=True)
         self.static_obstacles = arcade.SpriteList(use_spatial_hash=True)
         self.obstacles = arcade.SpriteList(use_spatial_hash=True)
@@ -138,20 +157,8 @@ class GameView(arcade.View):
             self.holes.extend(preserve_state_from.holes)
             self.enemies.extend(preserve_state_from.enemies)
 
-            for enemy in preserve_state_from.enemies:
-                if isinstance(enemy, Spinner):
-                    enemy.update_map(self.map)
-                elif isinstance(enemy, Bat):
-                    enemy.boundary = CircleBoundary(enemy.center_x, enemy.center_y, BAT_BOUNDARY_RADIUS)
-                elif isinstance(enemy, Slime):
-                    enemy.update_map(self.map, self.player, lambda: self.obstacles)
-                    half_size = SLIME_BOUNDARY_SIZE / 2
-                    enemy.boundary = RectangularBoundary(
-                        enemy.center_x - half_size,
-                        enemy.center_x + half_size,
-                        enemy.center_y - half_size,
-                        enemy.center_y + half_size,
-                    )
+            for enemy in preserve_state_from.enemies: # propagate event to enemies
+                enemy.on_map_swap(self.map, self.player, lambda: self.obstacles)
 
             if new_chunks:
                 self._patch_from_new_chunks(new_chunks)
@@ -165,7 +172,8 @@ class GameView(arcade.View):
             self.player.sprite, self.obstacles
         )
 
-        self.chunked_map_manager.on_map_update = self.swap_in_new_game_map
+        if self.chunked_map_manager is not None: # so that everything is safe
+            self.chunked_map_manager.on_map_update = self.swap_in_new_game_map  # we'll give CMM the function so that it manages it
 
     def _load_sprites_from_map(self) -> None:
         for x, y, cell in self.map.items():
@@ -192,9 +200,71 @@ class GameView(arcade.View):
             elif cell == GridCell.SLIME:
                 self.enemies.append(Slime(x, y, SCALE, self.map, self.player, lambda: self.obstacles))
 
-    def on_show_view(self) -> None:
-        self.window.width = min(MAX_WINDOW_WIDTH, self.world_width)
-        self.window.height = min(MAX_WINDOW_HEIGHT, self.world_height)
+    def _draw_minimap(self) -> None:
+        if self.chunked_map_manager is None:
+            return
+
+        MINIMAP_CHUNK_SIZE = 16 # we aint gonna put that into constants cuz that will overcrowd said file
+        MINIMAP_GAP = 2
+        MINIMAP_MARGIN = 10
+        LINE_HEIGHT = 12
+
+        px, py = self.player.pos
+        player_cx = int(px // (CHUNK_SIZE * TILE_SIZE))
+        player_cy = int(py // (CHUNK_SIZE * TILE_SIZE))
+
+        chunks = self.chunked_map_manager.loaded_chunks
+        if not chunks:
+            return
+
+        min_cx = min(cx for cx, _ in chunks)
+        max_cx = max(cx for cx, _ in chunks)
+        min_cy = min(cy for _, cy in chunks)
+        max_cy = max(cy for _, cy in chunks)
+
+        cols = max_cx - min_cx + 1
+        rows = max_cy - min_cy + 1
+        grid_w = cols * MINIMAP_CHUNK_SIZE + (cols - 1) * MINIMAP_GAP
+        grid_h = rows * MINIMAP_CHUNK_SIZE + (rows - 1) * MINIMAP_GAP
+
+        bg_w = grid_w + 8
+        bg_h = grid_h + 8 + 2 * LINE_HEIGHT + 4
+        bg_left = self.window.width - MINIMAP_MARGIN - bg_w
+        bg_bottom = MINIMAP_MARGIN
+
+        arcade.draw_rect_filled(
+            arcade.LBWH(bg_left, bg_bottom, bg_w, bg_h),
+            (0, 0, 0, 160),
+        )
+
+        grid_origin_x = bg_left + 4
+        grid_origin_y = bg_bottom + 4 + 2 * LINE_HEIGHT + 4
+
+        for cx, cy in chunks:
+            rel_x = cx - min_cx
+            rel_y = cy - min_cy
+            left = grid_origin_x + rel_x * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
+            bottom = grid_origin_y + rel_y * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
+            is_player_chunk = (cx, cy) == (player_cx, player_cy)
+            color = arcade.color.RED if is_player_chunk else arcade.color.WHITE
+            width = 2 if is_player_chunk else 1
+            arcade.draw_rect_outline(
+                arcade.LBWH(left, bottom, MINIMAP_CHUNK_SIZE, MINIMAP_CHUNK_SIZE),
+                color,
+                width,
+            )
+
+        text_x = bg_left + bg_w - 4
+        text_y = bg_bottom + 4 + LINE_HEIGHT
+        self._minimap_chunk_text.text = f"Chunk: ({player_cx}, {player_cy})"
+        self._minimap_chunk_text.x = text_x
+        self._minimap_chunk_text.y = text_y
+        self._minimap_chunk_text.draw()
+
+        self._minimap_pos_text.text = f"Pos: ({int(px)}, {int(py)})"
+        self._minimap_pos_text.x = text_x
+        self._minimap_pos_text.y = text_y - LINE_HEIGHT
+        self._minimap_pos_text.draw()
 
     def on_draw(self) -> None:
         self.clear()
@@ -239,6 +309,7 @@ class GameView(arcade.View):
                         )
 
         self._draw_hud()
+        self._draw_minimap()
 
     def _draw_hud(self) -> None:
         box_size = 16 * HUD_ICON_SCALE
@@ -396,6 +467,8 @@ class GameView(arcade.View):
             )
 
     def _patch_from_new_chunks(self, chunks: list[tuple[int, int]]) -> None:
+        if self.chunked_map_manager is None:
+            return
         for chunk_x, chunk_y in chunks:
             chunk = self.chunked_map_manager.get(chunk_x, chunk_y)
             if chunk is None:

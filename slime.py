@@ -168,6 +168,15 @@ class Slime(Enemy):
         self._path = []
         self._goal = None
 
+    def on_map_swap(
+        self,
+        game_map: Map,
+        player: Player,
+        obstacles: Callable[[], arcade.SpriteList],
+    ) -> None:
+        self.update_map(game_map, player, obstacles)
+        self.boundary.recenter(self.center_x, self.center_y)
+
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)
 

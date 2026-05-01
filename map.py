@@ -115,7 +115,7 @@ class Map: # const
         return self._graph
 
     def get(self, x: int, y: int) -> GridCell:
-        if self._width is not None:
+        if self._width is not None and self._height is not None:
             if x < 0 or x >= self._width or y < 0 or y >= self._height:
                 raise IndexError(f"Grid coordinates ({x}, {y}) out of bounds")
 
@@ -130,7 +130,7 @@ class Map: # const
         return chunk.get(local_x, local_y)
 
     def items(self) -> Iterator[tuple[int, int, GridCell]]: # this is an iterator to yield items of the map dynamically, to compact the logic into this single place because this isn't "just" iterating over x and y anymore
-        if self._width is not None:
+        if self._width is not None and self._height is not None:
             for y in range(self._height):
                 for x in range(self._width):
                     yield (x, y, self.get(x, y))

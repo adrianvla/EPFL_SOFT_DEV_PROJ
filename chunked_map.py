@@ -14,8 +14,10 @@ def _generate_cell( #btw this is just a test
     rand = random.random()
     if rand < 0.9:
         return GridCell.GRASS
-    elif rand < 0.99:
+    elif rand < 0.95:
         return GridCell.BUSH
+    elif rand < 0.99:
+        return GridCell.BAT
     else:
         return GridCell.CRYSTAL
 
@@ -98,6 +100,10 @@ class ChunkedMapManager:
 
     def clear_memory(self) -> None:
         self._memory.clear()
+
+    @property
+    def loaded_chunks(self) -> list[tuple[int, int]]:
+        return list(self._memory.keys())
 
     @classmethod
     def from_map(cls, game_map: Map) -> "ChunkedMapManager": # it will init

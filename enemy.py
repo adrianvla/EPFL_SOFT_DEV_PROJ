@@ -1,6 +1,12 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 
 import arcade
+
+from map import Map
+from player import Player
 
 
 class Enemy(arcade.TextureAnimationSprite, ABC):
@@ -14,6 +20,18 @@ class Enemy(arcade.TextureAnimationSprite, ABC):
     @abstractmethod
     def on_update(self, delta_time: float) -> None:
         """Update the enemy state each frame."""
+
+    def on_map_swap(
+        self,
+        game_map: Map,
+        player: Player,
+        obstacles: Callable[[], arcade.SpriteList],
+    ) -> None:
+        """Hook called when the game view is swapped to a new map.
+
+        Subclasses should override this if they need to update state
+        when the map changes (e.g. pathfinding graphs, boundaries).
+        """
 
     def draw(self) -> None:
         self._sprite_list.draw()

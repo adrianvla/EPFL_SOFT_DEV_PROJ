@@ -1,4 +1,6 @@
-from typing import Final
+from __future__ import annotations
+
+from collections.abc import Callable
 
 import arcade
 
@@ -6,6 +8,7 @@ from boundary import Boundary, RectangularBoundary
 from constants import SPINNER_SPEED, TILE_SIZE
 from enemy import Enemy
 from map import Map, compute_spinner_limits
+from player import Player
 from textures import ANIMATION_SPINNER
 from utils import grid_to_pixels
 
@@ -64,6 +67,14 @@ class Spinner(Enemy):
                 bottom=float(grid_to_pixels(lo)),
                 top=float(grid_to_pixels(hi)),
             )
+
+    def on_map_swap(
+        self,
+        game_map: Map,
+        player: Player,
+        obstacles: Callable[[], arcade.SpriteList],
+    ) -> None:
+        self.update_map(game_map)
 
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)

@@ -13,6 +13,10 @@ class Boundary(ABC):
     def clamp(self, x: float, y: float) -> tuple[float, float]:
         """Return the nearest point to (x, y) that lies inside this boundary."""
 
+    @abstractmethod
+    def recenter(self, x: float, y: float) -> None:
+        """Recenter the boundary on (x, y) without changing its size."""
+
 
 class RectangularBoundary(Boundary):
     """An axis-aligned rectangular boundary defined by left/right/bottom/top edges."""
@@ -49,6 +53,14 @@ class RectangularBoundary(Boundary):
             max(self._bottom, min(y, self._top)),
         )
 
+    def recenter(self, x: float, y: float) -> None:
+        half_w = (self._right - self._left) / 2
+        half_h = (self._top - self._bottom) / 2
+        self._left = x - half_w
+        self._right = x + half_w
+        self._bottom = y - half_h
+        self._top = y + half_h
+
 
 class CircleBoundary(Boundary):
     """A circular boundary defined by a center and radius."""
@@ -83,3 +95,7 @@ class CircleBoundary(Boundary):
             return (self._center_x + self._radius, self._center_y)
         scale = self._radius / dist
         return (self._center_x + dx * scale, self._center_y + dy * scale)
+
+    def recenter(self, x: float, y: float) -> None:
+        self._center_x = x
+        self._center_y = y
