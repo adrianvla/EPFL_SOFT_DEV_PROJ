@@ -1,7 +1,7 @@
 from typing import Final
 
 from constants import CHUNK_SIZE
-from map import GridCell
+from cell_types import GridCell
 
 
 class Chunk:

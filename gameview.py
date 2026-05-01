@@ -4,12 +4,16 @@ import arcade
 
 from bat import Bat
 from boomerang import Boomerang
+from boundary import CircleBoundary, RectangularBoundary
 from chunked_map import ChunkedMapManager
 from constants import (
+    BAT_BOUNDARY_RADIUS,
     CAMERA_MARGIN,
+    CHUNK_SIZE,
     MAX_WINDOW_HEIGHT,
     MAX_WINDOW_WIDTH,
     SCALE,
+    SLIME_BOUNDARY_SIZE,
     TILE_SIZE,
     DRAW_NAVMESHES,
 )
@@ -24,6 +28,7 @@ from spinner import Spinner
 from switch_gate_system import SwitchGateSystem
 from sword import Sword
 from textures import TEXTURE_BUSH, TEXTURE_GRASS
+from utils import grid_to_pixels
 from weapons import Loadout
 
 KEY_TO_DIRECTION: dict[int, Direction] = {
@@ -58,7 +63,7 @@ class GameView(arcade.View):
     score: int
     score_text: arcade.Text
     SGS: SwitchGateSystem
-    chunked_map_manager: ChunkedMapManager
+    chunked_map_manager: ChunkedMapManager | None # or else tests break, we want to have a toggleable infinite map
 
     def __init__(
         self,
@@ -66,7 +71,8 @@ class GameView(arcade.View):
         sgs: SwitchGateSystem | None = None,
         *,
         preserve_state_from: "GameView | None" = None,
-        chunked_map_manager: ChunkedMapManager,
+        chunked_map_manager: ChunkedMapManager | None = None,
+        new_chunks: list[tuple[int, int]] | None = None,
     ) -> None:
         super().__init__()
 
@@ -94,9 +100,8 @@ class GameView(arcade.View):
                 bold=True,
             )
             self.camera.position = preserve_state_from.camera.position
-            self.player.sprite.center_x, self.player.sprite.center_y = (
-                preserve_state_from.player.pos
-            )
+            self.player.sprite.center_x = preserve_state_from.player.sprite.center_x
+            self.player.sprite.center_y = preserve_state_from.player.sprite.center_y
             self.player.facing = preserve_state_from.player.facing
             self.player.pressed_directions = list(
                 preserve_state_from.player.pressed_directions
@@ -132,6 +137,24 @@ class GameView(arcade.View):
             self.crystals.extend(preserve_state_from.crystals)
             self.holes.extend(preserve_state_from.holes)
             self.enemies.extend(preserve_state_from.enemies)
+
+            for enemy in preserve_state_from.enemies:
+                if isinstance(enemy, Spinner):
+                    enemy.update_map(self.map)
+                elif isinstance(enemy, Bat):
+                    enemy.boundary = CircleBoundary(enemy.center_x, enemy.center_y, BAT_BOUNDARY_RADIUS)
+                elif isinstance(enemy, Slime):
+                    enemy.update_map(self.map, self.player, lambda: self.obstacles)
+                    half_size = SLIME_BOUNDARY_SIZE / 2
+                    enemy.boundary = RectangularBoundary(
+                        enemy.center_x - half_size,
+                        enemy.center_x + half_size,
+                        enemy.center_y - half_size,
+                        enemy.center_y + half_size,
+                    )
+
+            if new_chunks:
+                self._patch_from_new_chunks(new_chunks)
         else:
             self._load_sprites_from_map()
 
@@ -145,39 +168,29 @@ class GameView(arcade.View):
         self.chunked_map_manager.on_map_update = self.swap_in_new_game_map
 
     def _load_sprites_from_map(self) -> None:
+        for x, y, cell in self.map.items():
+            world_x = grid_to_pixels(x)
+            world_y = grid_to_pixels(y)
 
-        for y in range(self.map.height):
-            for x in range(self.map.width):
-                cell = self.map.get(x, y)
-                world_x = x * TILE_SIZE + TILE_SIZE // 2
-                world_y = y * TILE_SIZE + TILE_SIZE // 2
+            grass = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
+            grass.position = (world_x, world_y)
+            self.grounds.append(grass)
 
-                grass = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
-                grass.position = (world_x, world_y)
-                self.grounds.append(grass)
-
-                if cell == GridCell.BUSH:
-                    sprite = arcade.Sprite(TEXTURE_BUSH, scale=SCALE)
-                    sprite.position = (world_x, world_y)
-                    self.static_obstacles.append(sprite)
-                    self.obstacles.append(sprite)
-                elif cell == GridCell.CRYSTAL:
-                    crystal = Crystal(x, y, SCALE)
-                    self.crystals.append(crystal)
-                elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):
-                    enemy = Spinner(x, y, cell == GridCell.SPINNER_H, self.map, SCALE)
-                    self.enemies.append(enemy)
-                elif cell == GridCell.HOLE:
-                    hole = Hole(x, y, SCALE)
-                    self.holes.append(hole)
-                elif cell == GridCell.BAT:
-                    bat = Bat(x, y, SCALE)
-                    self.enemies.append(bat)
-                elif cell == GridCell.SLIME:
-                    slime = Slime(
-                        x, y, SCALE, self.map, self.player, lambda: self.obstacles
-                    )
-                    self.enemies.append(slime)
+            if cell == GridCell.BUSH:
+                sprite = arcade.Sprite(TEXTURE_BUSH, scale=SCALE)
+                sprite.position = (world_x, world_y)
+                self.static_obstacles.append(sprite)
+                self.obstacles.append(sprite)
+            elif cell == GridCell.CRYSTAL:
+                self.crystals.append(Crystal(x, y, SCALE))
+            elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):
+                self.enemies.append(Spinner(x, y, cell == GridCell.SPINNER_H, self.map, SCALE))
+            elif cell == GridCell.HOLE:
+                self.holes.append(Hole(x, y, SCALE))
+            elif cell == GridCell.BAT:
+                self.enemies.append(Bat(x, y, SCALE))
+            elif cell == GridCell.SLIME:
+                self.enemies.append(Slime(x, y, SCALE, self.map, self.player, lambda: self.obstacles))
 
     def on_show_view(self) -> None:
         self.window.width = min(MAX_WINDOW_WIDTH, self.world_width)
@@ -252,7 +265,8 @@ class GameView(arcade.View):
         self._update_camera()
         self._check_collisions()
 
-        self.chunked_map_manager.update(self.player.pos)
+        if self.chunked_map_manager is not None:
+            self.chunked_map_manager.update(self.player.pos)
 
     def _sync_gate_obstacles(self) -> None:
         for gate in self.SGS.gates:
@@ -327,16 +341,16 @@ class GameView(arcade.View):
                 self._collect_crystal(crystal)
 
         if any(arcade.check_for_collision(self.player.sprite, s) for s in self.enemies):
-            self.window.show_view(GameView(self.map, self.SGS, chunked_map_manager=self.chunked_map_manager))
+            self._reset_game()
             return
 
         px, py = self.player.pos
         if (round(px), round(py)) in self.hole_danger_zone:
-            self.window.show_view(GameView(self.map, self.SGS, chunked_map_manager=self.chunked_map_manager))
+            self._reset_game()
 
     def on_key_press(self, symbol: int, modifiers: int) -> None:
         if symbol == arcade.key.ESCAPE:
-            self.window.show_view(GameView(self.map, self.SGS, chunked_map_manager=self.chunked_map_manager))
+            self._reset_game()
             return
 
         if symbol == arcade.key.T:
@@ -362,7 +376,56 @@ class GameView(arcade.View):
         if direction is not None:
             self.player.on_direction_release(direction)
 
-    def swap_in_new_game_map(self, new_map: Map) -> None:
+    def swap_in_new_game_map(self, new_map: Map, new_chunks: list[tuple[int, int]] | None = None) -> None:
         print("Swapping in new map")
-        new_view = GameView(new_map, self.SGS, preserve_state_from=self, chunked_map_manager=self.chunked_map_manager)
+        new_view = GameView(new_map, self.SGS, preserve_state_from=self, chunked_map_manager=self.chunked_map_manager, new_chunks=new_chunks)
         self.window.show_view(new_view)
+
+    def _reset_game(self) -> None:
+        if self.chunked_map_manager is not None:
+            self.chunked_map_manager.clear_memory()
+            self.chunked_map_manager.on_map_update = None
+            self.chunked_map_manager.update((0, 0))
+            new_map = self.chunked_map_manager.build_map()
+            self.window.show_view(
+                GameView(new_map, SwitchGateSystem([], []), chunked_map_manager=self.chunked_map_manager)
+            )
+        else:
+            self.window.show_view(
+                GameView(self.map, self.SGS, chunked_map_manager=self.chunked_map_manager)
+            )
+
+    def _patch_from_new_chunks(self, chunks: list[tuple[int, int]]) -> None:
+        for chunk_x, chunk_y in chunks:
+            chunk = self.chunked_map_manager.get(chunk_x, chunk_y)
+            if chunk is None:
+                continue
+
+            for local_y in range(CHUNK_SIZE):
+                for local_x in range(CHUNK_SIZE):
+                    abs_x = chunk_x * CHUNK_SIZE + local_x
+                    abs_y = chunk_y * CHUNK_SIZE + (CHUNK_SIZE - 1 - local_y)
+
+                    cell = self.map.get(abs_x, abs_y)
+                    world_x = grid_to_pixels(abs_x)
+                    world_y = grid_to_pixels(abs_y)
+
+                    grass = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
+                    grass.position = (world_x, world_y)
+                    self.grounds.append(grass)
+
+                    if cell == GridCell.BUSH:
+                        sprite = arcade.Sprite(TEXTURE_BUSH, scale=SCALE)
+                        sprite.position = (world_x, world_y)
+                        self.static_obstacles.append(sprite)
+                        self.obstacles.append(sprite)
+                    elif cell == GridCell.CRYSTAL:
+                        self.crystals.append(Crystal(abs_x, abs_y, SCALE))
+                    elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):
+                        self.enemies.append(Spinner(abs_x, abs_y, cell == GridCell.SPINNER_H, self.map, SCALE))
+                    elif cell == GridCell.HOLE:
+                        self.holes.append(Hole(abs_x, abs_y, SCALE))
+                    elif cell == GridCell.BAT:
+                        self.enemies.append(Bat(abs_x, abs_y, SCALE))
+                    elif cell == GridCell.SLIME:
+                        self.enemies.append(Slime(abs_x, abs_y, SCALE, self.map, self.player, lambda: self.obstacles))

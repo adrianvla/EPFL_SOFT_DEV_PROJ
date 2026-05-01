@@ -1,3 +1,5 @@
+from __future__ import annotations # to not crash and burn, for future references, since we can't have .h files because this is python
+
 from enum import Enum, auto
 from typing import Any
 

@@ -1,45 +1,36 @@
-from enum import Enum
+from __future__ import annotations
+
 from itertools import product
-from typing import Final, Any
+from typing import Final, Any, Iterator
 
 import networkx as nx
 from math import hypot
 
-from constants import NAVMESH_NODES_PER_CELL, MAP_GRAPH_BAD_BUSH_RADIUS
+from cell_types import GridCell, InvalidMapFileException
+from chunk import Chunk
+from constants import CHUNK_SIZE, NAVMESH_NODES_PER_CELL, MAP_GRAPH_BAD_BUSH_RADIUS
 from graph_utils import TypeNode, navmesh_positions_in_cell
-from switch_gate_system import SwitchGateSystem, Switch, Gate
+from switch_gate_system import SwitchGateSystem
 from utils import grid_to_pixels
 import yaml
 
 
-class GridCell(Enum):
-    GRASS = "grass"
-    BUSH = "bush"
-    CRYSTAL = "crystal"
-    SPINNER_H = "spinner_h"
-    SPINNER_V = "spinner_v"
-    HOLE = "hole"
-    BAT = "bat"
-    SLIME = "slime"
-    SWITCH = "switch"
-    GATE = "gate"
-
-
-class InvalidMapFileException(Exception):
-    pass
-
-
 class Map: # const
-    """Immutable representation of a parsed game map."""
+    """Immutable representation of a parsed game map.
 
-    _width: Final[int]
-    _height: Final[int]
-    _player_start_x: Final[int]
-    _player_start_y: Final[int]
-    _grid: Final[list[list[GridCell]]]
+    For text (grid-based) maps, width and height bound the playable area.
+    For chunk-based (infinite) maps, width/height are None and the map
+    contains only the chunks that have been generated.
+    """
+
+    _chunks: dict[tuple[int, int], Chunk]
+    _width: int | None
+    _height: int | None
+    _player_start_x: int
+    _player_start_y: int
     _graph: nx.Graph[TypeNode]
 
-    def __init__(  
+    def __init__(
         self,
         width: int,
         height: int,
@@ -51,16 +42,65 @@ class Map: # const
         self._height = height
         self._player_start_x = player_start_x
         self._player_start_y = player_start_y
-        self._grid = [row[:] for row in grid]
+        self._chunks = {}
+
+        for chunk_y in range((height + CHUNK_SIZE - 1) // CHUNK_SIZE):
+            for chunk_x in range((width + CHUNK_SIZE - 1) // CHUNK_SIZE):
+                chunk_grid: list[list[GridCell]] = []
+                for local_y in range(CHUNK_SIZE):
+                    row: list[GridCell] = []
+                    for local_x in range(CHUNK_SIZE):
+                        map_x = chunk_x * CHUNK_SIZE + local_x
+                        map_y = chunk_y * CHUNK_SIZE + local_y
+                        if map_x < width and map_y < height:
+                            row.append(grid[map_y][map_x])
+                        else:
+                            row.append(GridCell.GRASS)
+                    chunk_grid.append(row)
+                self._chunks[(chunk_x, chunk_y)] = Chunk(chunk_x, chunk_y, chunk_grid)
+
         self._graph = self.__build_graph()
+
+    @classmethod
+    def from_chunks(
+        cls,
+        chunks: dict[tuple[int, int], Chunk],
+        player_start_x: int,
+        player_start_y: int,
+    ) -> "Map":
+        """Create a Map from existing Chunk objects.
+
+        Chunks are stored as-is; they are expected to already have the
+        correct orientation (local_y=0 maps to absolute y=0).
+        """
+        instance = cls.__new__(cls)
+        instance._chunks = dict(chunks)
+        instance._player_start_x = player_start_x
+        instance._player_start_y = player_start_y
+        instance._width = None
+        instance._height = None
+        instance._graph = instance.__build_graph()
+        return instance
 
     @property
     def width(self) -> int:
-        return self._width
+        if self._width is not None:
+            return self._width
+        if not self._chunks:
+            return 1
+        min_cx = min(cx for cx, cy in self._chunks)
+        max_cx = max(cx for cx, cy in self._chunks)
+        return (max_cx - min_cx + 1) * CHUNK_SIZE
 
     @property
     def height(self) -> int:
-        return self._height
+        if self._height is not None:
+            return self._height
+        if not self._chunks:
+            return 1
+        min_cy = min(cy for cx, cy in self._chunks)
+        max_cy = max(cy for cx, cy in self._chunks)
+        return (max_cy - min_cy + 1) * CHUNK_SIZE
 
     @property
     def player_start_x(self) -> int:
@@ -75,11 +115,32 @@ class Map: # const
         return self._graph
 
     def get(self, x: int, y: int) -> GridCell:
-        if x < 0 or x >= self._width or y < 0 or y >= self._height:
-            raise IndexError(
-                f"Grid coordinates ({x}, {y}) out of bounds for {self._width}x{self._height} map"
-            )
-        return self._grid[y][x]
+        if self._width is not None:
+            if x < 0 or x >= self._width or y < 0 or y >= self._height:
+                raise IndexError(f"Grid coordinates ({x}, {y}) out of bounds")
+
+        chunk_x = x // CHUNK_SIZE
+        chunk_y = y // CHUNK_SIZE
+        local_x = x % CHUNK_SIZE
+        local_y = y % CHUNK_SIZE
+
+        chunk = self._chunks.get((chunk_x, chunk_y))
+        if chunk is None:
+            raise IndexError(f"Grid coordinates ({x}, {y}) out of bounds")
+        return chunk.get(local_x, local_y)
+
+    def items(self) -> Iterator[tuple[int, int, GridCell]]: # this is an iterator to yield items of the map dynamically, to compact the logic into this single place because this isn't "just" iterating over x and y anymore
+        if self._width is not None:
+            for y in range(self._height):
+                for x in range(self._width):
+                    yield (x, y, self.get(x, y))
+        else:
+            for (chunk_x, chunk_y), chunk in self._chunks.items():
+                for local_y in range(CHUNK_SIZE):
+                    for local_x in range(CHUNK_SIZE):
+                        abs_x = chunk_x * CHUNK_SIZE + local_x
+                        abs_y = chunk_y * CHUNK_SIZE + local_y
+                        yield (abs_x, abs_y, chunk.get(local_x, local_y))
 
     def __can_go_here(self, x: int, y: int) -> bool:
         cell = self.get(x, y)
@@ -92,41 +153,42 @@ class Map: # const
         graph: nx.Graph[TypeNode] = nx.Graph() # A NetworkX graph that will hold all walkable positions and their connections.
         nodes_by_index: dict[tuple[int, int], TypeNode] = {} # A dictionary to map grid cell + local navmesh indices to the actual node in pixel coordinates.
 
-        for y in range(self.height):
-            for x in range(self.width):
-                if not self.__can_go_here(x, y):
-                    continue
+        for x, y, cell in self.items():
+            if not self.__can_go_here(x, y):
+                continue
 
-                x_positions = self.__cell_navmesh_positions(x)
-                y_positions = self.__cell_navmesh_positions(y)
+            x_positions = self.__cell_navmesh_positions(x)
+            y_positions = self.__cell_navmesh_positions(y)
 
-                nearby_bushes = []
-                for dy in (-1, 0, 1):
-                    for dx in (-1, 0, 1):  # test only the 3x3 square around the current node
-                        bx, by = x + dx, y + dy
-                        if 0 <= bx < self.width and 0 <= by < self.height:
-                            if self.get(bx, by) == GridCell.BUSH:
-                                nearby_bushes.append(
-                                    (grid_to_pixels(bx), grid_to_pixels(by))
-                                )
-
-                for local_x, node_x in enumerate(x_positions):
-                    for local_y, node_y in enumerate(y_positions):
-                        if any(  # skip nodes that are too close to bush
-                            hypot(node_x - bush_x, node_y - bush_y)
-                            < MAP_GRAPH_BAD_BUSH_RADIUS
-                            for bush_x, bush_y in nearby_bushes
-                        ):
-                            continue
-
-                        node = (node_x, node_y)
-                        graph.add_node(node)
-                        nodes_by_index[
-                            (
-                                x * NAVMESH_NODES_PER_CELL + local_x,
-                                y * NAVMESH_NODES_PER_CELL + local_y,
+            nearby_bushes = []
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    bx, by = x + dx, y + dy
+                    try:
+                        if self.get(bx, by) == GridCell.BUSH:
+                            nearby_bushes.append(
+                                (grid_to_pixels(bx), grid_to_pixels(by))
                             )
-                        ] = node
+                    except IndexError: # since our map is dynamic we do this, this is cleaner
+                        pass
+
+            for local_x, node_x in enumerate(x_positions):
+                for local_y, node_y in enumerate(y_positions):
+                    if any(  # skip nodes that are too close to bush
+                        hypot(node_x - bush_x, node_y - bush_y)
+                        < MAP_GRAPH_BAD_BUSH_RADIUS
+                        for bush_x, bush_y in nearby_bushes
+                    ):
+                        continue
+
+                    node = (node_x, node_y)
+                    graph.add_node(node)
+                    nodes_by_index[
+                        (
+                            x * NAVMESH_NODES_PER_CELL + local_x,
+                            y * NAVMESH_NODES_PER_CELL + local_y,
+                        )
+                    ] = node
 
         for index_x, index_y in nodes_by_index:
             node_x, node_y = nodes_by_index[(index_x, index_y)]
@@ -279,13 +341,15 @@ def compute_spinner_limits(
 ) -> tuple[int, int]:
     """Scan outward from (x, y) to find the nearest bush or map edge in each direction.
 
-    Returns (lo, hi) grid coordinates for the spinner's movement range.
+    Returns (lo, hi) absolute grid coordinates for the spinner's movement range.
     """
     if horizontal:
-        start, fixed, size = x, y, game_map.width
+        start, fixed = x, y
+        end = game_map.width
         get = lambda c, f: game_map.get(c, f)
     else:
-        start, fixed, size = y, x, game_map.height
+        start, fixed = y, x
+        end = game_map.height
         get = lambda c, f: game_map.get(f, c)
 
     lo = start
@@ -295,7 +359,7 @@ def compute_spinner_limits(
         lo = c
 
     hi = start
-    for c in range(start + 1, size):
+    for c in range(start + 1, end):
         if get(c, fixed) == GridCell.BUSH:
             break
         hi = c

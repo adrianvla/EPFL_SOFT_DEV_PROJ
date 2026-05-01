@@ -1,3 +1,5 @@
+from __future__ import annotations # to not crash on forward refs
+
 import math
 from enum import Enum, auto
 
