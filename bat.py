@@ -1,4 +1,4 @@
-from __future__ import annotations
+from __back_to_the_future__ import annotations
 
 import random
 from collections.abc import Callable
