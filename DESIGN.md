@@ -387,3 +387,47 @@ On a décidé de faire ces extensions:
 epfl soft dev proj
 - map infinie
 - 4 types de cristaux, (4 colors), qui font des trucs différents.
+
+*Map infinie*
+On a implémenté une map infinie avec une architecture par chunks. Chaque Chunk est un 16x16 tiles (comme dans Minecraft la dimension sauf en 2D). Le ChunkedMapManager stocke les chunks dans la mémoire et en genere de nouveaux autour du joueur.
+- _generate_cell pour l'instant est un algorithme qui génère juste un tile, avec une certaine seed, ce n'est pas un algorithme très sophistiqué, mais pour l'instant c'est juste un test.
+- update(player_position) calcule dans quel chunk le joueur se trouve, puis génère tous les chunks dans un rayon de MAP_GENERATION_RADIUS qui ne sont pas déjà en mem.
+- build_map reconstruit une Map depuis tous les chunks qui sont loadés. Pour une map infinie, le joueur starte au milieu du chunk (0,0) s'il existe, sinon le midpoint de tous les chunks.
+- from_map convertit une map finie basée sur fichier en chunks pour que les deux modes soient gérés de manière uniforme.
+
+*Map refactor*
+Map stocke ses données sous _chunks (un dict) au lieu d'un 2D grid, pour avoir des maps chunkées.
+- from_chunks est une méthode de Map qui crée une Map à partir des objects Chunk. Pour ces maps infinies, width et height sont None.
+- items() est in iterator qui yield (x,y,cell) pour tous les tiles. Si la map est finie il iterate sur width x height, si elle est infinie alors sur tous les chunks
+- get() maintenant a un look-up qui est basé sur les chunks.
+- __build_graph catch un IndexError si la cellule est hors de la map qu'il check.
+
+*GameView map swapping*
+Comme "la map doit être immuable", on ne peut pas la changer, il faut donc recréer une GameView, et l'autre se fait dealloquer automatiquement par python.
+- preserve_state_from est un parameter dans __init__ de la GameView qui copie: le loadout, le score, la position de la camera, player pos/facing/velocity/pressed directions/anim., et tous les sprite lists existantes.
+- swap_in_new_game_map(new_map, new_chunks) crée une nouvelle GameView avec preserve_state_from=self et l'affiche. C'est appelé par ChunkedMapManager.on_map_update chaque fois que de nouveaux chunks sont générés.
+- _patch_from_new_chunks(chunks) ne charge que les sprites pour les chunks nouvellement générés, plutôt que de reconstruire tout le monde. C'était critique pour fixer le lag extrême que nous avions initialement dans commit c2aba2b7.
+- _draw_minimap() affiche les chunks chargés comme une grille comme un minimap pour debugger, et c'est joli.
+
+*Enemy map-swap handling*
+Les enemies doivent updater leur état quand la map change (nouveau graph/limites (boundaries) ).
+- Enemy.on_map_swap(game_map, player, obstacles) est un hook que les subclasses override.
+- Bat recentre sa CircleBoundary autour de sa position actuelle.
+- Spinner appelle update_map() qui recompute compute_spinner_limits selon les nouveaux bushes de la map.
+- Slime appelle update_map() qui remplace ses références _map, _player, _walls, clear son path, et recentre sa boundary.
+
+*Boundary recentering*
+Boundary ABC et ses impl respectives ont mtn une me2thode recenter, qui permet de faire un recentering virtuel de la boundary quand la map change.
+
+*Main entry point*
+main.py supporte mtn les modes infinis et finis.
+- si sys.argv[1] est, alors on load une map à partir du fichier et on la wrap dans un ChunkedMapManager avec auto_expand=False.
+- si sys.argv[1] n'est pas, alors on crée un ChunkedMapManager en mode auto-expand, on génère le chunk (0,0), on build la map initiale, et on démarre avec un SwitchGateSystem vide. Le chunk (0,0) trigger le fait que le joueur peut mtn spawn, et génerer les autres chunks.
+
+*Nouvelles constantes*
+- `CHUNK_SIZE = 16` — size of a chunk in tiles.
+- `MAP_GENERATION_SEED = 42` — seed for procedural generation.
+- `MAP_GENERATION_RADIUS = 1` — how many chunks around the player to generate.
+
+
+### Week 11
