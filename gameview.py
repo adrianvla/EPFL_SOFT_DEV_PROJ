@@ -479,6 +479,7 @@ class GameView(arcade.View):
                 GameView(self.map, self.SGS, chunked_map_manager=self.chunked_map_manager)
             )
 
+    @profile
     def _patch_from_new_chunks(self, chunks: list[tuple[int, int]]) -> None:
         if self.chunked_map_manager is None:
             return

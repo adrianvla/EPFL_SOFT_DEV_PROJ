@@ -5,6 +5,7 @@ from cell_types import GridCell
 from chunk import Chunk
 from constants import CHUNK_SIZE, MAP_GENERATION_SEED, MAP_GENERATION_RADIUS, TILE_SIZE
 from map import Map
+from profiler_helper import profile
 
 
 def _generate_cell( #btw this is just a test
@@ -32,6 +33,7 @@ class ChunkedMapManager:
         self._memory = {}
         self._auto_expand = auto_expand
 
+    @profile
     def update(self, player_position: tuple[float, float]) -> None:
         if not self._auto_expand:
             return
@@ -55,6 +57,7 @@ class ChunkedMapManager:
             new_map = self.build_map()
             self.on_map_update(new_map, new_chunks)
 
+    @profile
     def build_map(self) -> Map:
         """Build a Map from all chunks currently in memory."""
         if not self._memory:

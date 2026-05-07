@@ -10,6 +10,7 @@ from cell_types import GridCell, InvalidMapFileException
 from chunk import Chunk
 from constants import CHUNK_SIZE, NAVMESH_NODES_PER_CELL, MAP_GRAPH_BAD_BUSH_RADIUS
 from graph_utils import TypeNode, navmesh_positions_in_cell
+from profiler_helper import profile
 from switch_gate_system import SwitchGateSystem
 from utils import grid_to_pixels
 import yaml
@@ -149,6 +150,7 @@ class Map: # const
     def __cell_navmesh_positions(self, grid_coordinate: int) -> list[float]:
         return navmesh_positions_in_cell(grid_coordinate, NAVMESH_NODES_PER_CELL)
 
+    @profile
     def __build_graph(self) -> nx.Graph[TypeNode]:
         graph: nx.Graph[TypeNode] = nx.Graph() # A NetworkX graph that will hold all walkable positions and their connections.
         nodes_by_index: dict[tuple[int, int], TypeNode] = {} # A dictionary to map grid cell + local navmesh indices to the actual node in pixel coordinates.
