@@ -440,3 +440,5 @@ Nombre de laves	    Avec SH	    Sans SH	Accélération
 1000	            8 µs	    174 µs	22.4×
 10000	            8 µs	    693 µs	83×
 Avec le spatial hash, le temps reste constant (~5–8 µs) quel que soit le nombre de sprites. Sans spatial hash, ça dégrade linéairement.
+
+on a aussi rajouté une classe qui wrap en decorateur des fonctions qu'on veut profiler, pour ne pas rajouter/enlever bcp de code, pour prototyper rapidement (profiler_helper.py).

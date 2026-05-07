@@ -23,6 +23,7 @@ from enemy import Enemy
 from hole import Hole, compute_hole_danger_zone
 from map import GridCell, Map
 from player import Player
+from profiler_helper import profile
 from slime import Slime
 from spinner import Spinner
 from switch_gate_system import SwitchGateSystem
@@ -337,6 +338,7 @@ class GameView(arcade.View):
 
         self.score_text.draw()
 
+    @profile
     def on_update(self, delta_time: float) -> None:
         self._sync_gate_obstacles()
         self._update_entities(delta_time)
@@ -443,6 +445,10 @@ class GameView(arcade.View):
 
         if symbol == arcade.key.R:
             self.loadout.cycle()
+            return
+
+        if symbol == arcade.key.Q:
+            arcade.exit()
             return
 
         direction = KEY_TO_DIRECTION.get(symbol)
