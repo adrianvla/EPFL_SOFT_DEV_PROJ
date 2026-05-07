@@ -12,6 +12,7 @@ class GridCell(Enum):
     SLIME = "slime"
     SWITCH = "switch"
     GATE = "gate"
+    LAVA = "lava"
 
 
 class InvalidMapFileException(Exception):

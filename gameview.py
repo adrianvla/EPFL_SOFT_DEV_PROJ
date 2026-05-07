@@ -52,6 +52,7 @@ class GameView(arcade.View):
     grounds: Final[arcade.SpriteList[arcade.Sprite]]
     static_obstacles: Final[arcade.SpriteList[arcade.Sprite]]
     obstacles: Final[arcade.SpriteList[arcade.Sprite]]
+    lava: Final[arcade.SpriteList[arcade.Sprite]]
     crystals: Final[list[Crystal]]
     holes: Final[list[Hole]]
     hole_danger_zone: Final[set[tuple[int, int]]]
@@ -145,6 +146,7 @@ class GameView(arcade.View):
         self.grounds = arcade.SpriteList(use_spatial_hash=True)
         self.static_obstacles = arcade.SpriteList(use_spatial_hash=True)
         self.obstacles = arcade.SpriteList(use_spatial_hash=True)
+        self.lava = arcade.SpriteList(use_spatial_hash=True)
         self.crystals = []
         self.holes = []
         self.enemies = []
@@ -153,6 +155,7 @@ class GameView(arcade.View):
             self.grounds.extend(preserve_state_from.grounds)
             self.static_obstacles.extend(preserve_state_from.static_obstacles)
             self.obstacles.extend(preserve_state_from.obstacles)
+            self.lava.extend(preserve_state_from.lava)
             self.crystals.extend(preserve_state_from.crystals)
             self.holes.extend(preserve_state_from.holes)
             self.enemies.extend(preserve_state_from.enemies)
@@ -199,6 +202,10 @@ class GameView(arcade.View):
                 self.enemies.append(Bat(x, y, SCALE))
             elif cell == GridCell.SLIME:
                 self.enemies.append(Slime(x, y, SCALE, self.map, self.player, lambda: self.obstacles))
+            elif cell == GridCell.LAVA:
+                sprite = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
+                sprite.position = (world_x, world_y)
+                self.lava.append(sprite)
 
     def _draw_minimap(self) -> None:
         if self.chunked_map_manager is None:
@@ -502,3 +509,7 @@ class GameView(arcade.View):
                         self.enemies.append(Bat(abs_x, abs_y, SCALE))
                     elif cell == GridCell.SLIME:
                         self.enemies.append(Slime(abs_x, abs_y, SCALE, self.map, self.player, lambda: self.obstacles))
+                    elif cell == GridCell.LAVA:
+                        sprite = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
+                        sprite.position = (world_x, world_y)
+                        self.lava.append(sprite)

@@ -431,3 +431,12 @@ main.py supporte mtn les modes infinis et finis.
 
 
 ### Week 11
+rajout de lave. signe est le pound.
+
+Résultats
+Nombre de laves	    Avec SH	    Sans SH	Accélération
+10	                8 µs	    71 µs	8.8×
+100	                5 µs	    85 µs	17.5×
+1000	            8 µs	    174 µs	22.4×
+10000	            8 µs	    693 µs	83×
+Avec le spatial hash, le temps reste constant (~5–8 µs) quel que soit le nombre de sprites. Sans spatial hash, ça dégrade linéairement.

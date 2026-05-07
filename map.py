@@ -224,6 +224,7 @@ _CHAR_TO_CELL: dict[str, GridCell] = {
     "b": GridCell.SLIME,
     "^": GridCell.SWITCH,
     "|": GridCell.GATE,
+    "£": GridCell.LAVA,
 }
 
 
