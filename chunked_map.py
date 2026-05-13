@@ -25,12 +25,14 @@ def _generate_cell( #btw this is just a test
 
 class ChunkedMapManager:
     _memory: dict[tuple[int, int], Chunk]
+    _current_map: Map | None
     _chunk_size: Final[int] = CHUNK_SIZE
     _auto_expand: bool # if true will generate map
     on_map_update: Callable[[Map, list[tuple[int, int]]], None] | None = None
 
     def __init__(self, auto_expand: bool = True) -> None:
         self._memory = {}
+        self._current_map = None
         self._auto_expand = auto_expand
 
     @profile
@@ -54,8 +56,15 @@ class ChunkedMapManager:
                     new_chunks.append((chunk_x, chunk_y))
 
         if new_chunks and self.on_map_update is not None:
-            new_map = self.build_map()
-            self.on_map_update(new_map, new_chunks)
+            if self._current_map is None:
+                self._current_map = self.build_map()
+            else:
+                for chunk_x, chunk_y in new_chunks:
+                    chunk = self._memory[(chunk_x, chunk_y)]
+                    self._current_map.add_chunk(chunk)
+                self._current_map.regenerate_graph()
+
+            self.on_map_update(self._current_map, new_chunks)
 
     @profile
     def build_map(self) -> Map:
@@ -65,15 +74,7 @@ class ChunkedMapManager:
 
         chunks: dict[tuple[int, int], Chunk] = {}
         for (cx, cy), chunk in self._memory.items():
-            grid: list[list[GridCell]] = []
-            for local_y in range(self._chunk_size):
-                row: list[GridCell] = []
-                for local_x in range(self._chunk_size):
-                    row.append(chunk.get(local_x, local_y))
-                grid.append(row)
-            # Flip so local_y=0 corresponds to absolute y=0 (bottom)
-            grid.reverse()
-            chunks[(cx, cy)] = Chunk(cx, cy, grid)
+            chunks[(cx, cy)] = chunk
 
         if (0, 0) in self._memory:
             player_start_x = self._chunk_size // 2
@@ -90,7 +91,7 @@ class ChunkedMapManager:
 
     def _generate_chunk(self, chunk_x: int, chunk_y: int) -> Chunk:
         grid = []
-        for local_y in range(self._chunk_size):
+        for local_y in range(self._chunk_size - 1, -1, -1):
             row = []
             for local_x in range(self._chunk_size):
                 cell = _generate_cell(chunk_x, chunk_y, local_x, local_y)
@@ -103,6 +104,7 @@ class ChunkedMapManager:
 
     def clear_memory(self) -> None:
         self._memory.clear()
+        self._current_map = None
 
     @property
     def loaded_chunks(self) -> list[tuple[int, int]]:
@@ -124,8 +126,6 @@ class ChunkedMapManager:
                         else:
                             row.append(GridCell.GRASS)
                     grid.append(row)
-                # Flip so local_y=0 is the top row (matches procedural chunks)
-                grid.reverse()
                 chunk = Chunk(chunk_x, chunk_y, grid)
                 cmm._memory[(chunk_x, chunk_y)] = chunk
         return cmm

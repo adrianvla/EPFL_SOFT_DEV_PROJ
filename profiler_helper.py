@@ -16,10 +16,16 @@ class AggregatedProfiler:
         @wraps(func)
         def wrapper(*args, **kwargs):
             self._call_count += 1
-            self.profiler.enable()
-            result = func(*args, **kwargs)
-            self.profiler.disable()
-            return result
+            already_enabled = self._enabled
+            if not already_enabled:
+                self._enabled = True
+                self.profiler.enable()
+            try:
+                return func(*args, **kwargs)
+            finally:
+                if not already_enabled:
+                    self.profiler.disable()
+                    self._enabled = False
 
         wrapper.print_stats = self.dump
         wrapper.call_count = lambda: self._call_count
@@ -40,7 +46,6 @@ class AggregatedProfiler:
         if self.print_to:
             stats.dump_stats(self.print_to)
 
-        # Reset if you want to profile another batch
         self.profiler = cProfile.Profile()
         self._call_count = 0
 

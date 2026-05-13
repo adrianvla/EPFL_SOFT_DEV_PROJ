@@ -47,7 +47,7 @@ class GameView(arcade.View):
     world_width: int
     world_height: int
 
-    map: Final[Map]
+    map: Map
     player: Final[Player]
 
     grounds: Final[arcade.SpriteList[arcade.Sprite]]
@@ -56,7 +56,7 @@ class GameView(arcade.View):
     lava: Final[arcade.SpriteList[arcade.Sprite]]
     crystals: Final[list[Crystal]]
     holes: Final[list[Hole]]
-    hole_danger_zone: Final[set[tuple[int, int]]]
+    hole_danger_zone: set[tuple[int, int]]
     enemies: Final[list[Enemy]]
 
     physics_engine: Final[arcade.PhysicsEngineSimple]
@@ -74,9 +74,7 @@ class GameView(arcade.View):
         game_map: Map,
         sgs: SwitchGateSystem | None = None,
         *,
-        preserve_state_from: "GameView | None" = None,
         chunked_map_manager: ChunkedMapManager | None = None,
-        new_chunks: list[tuple[int, int]] | None = None,
     ) -> None:
         super().__init__()
 
@@ -92,40 +90,16 @@ class GameView(arcade.View):
         self.camera = arcade.camera.Camera2D()
         self.chunked_map_manager = chunked_map_manager
 
-        if preserve_state_from is not None:
-            self.loadout = preserve_state_from.loadout
-            self.score = preserve_state_from.score
-            self.score_text = arcade.Text(
-                f"Score: {self.score}",
-                HUD_ICON_MARGIN,
-                HUD_ICON_MARGIN,
-                arcade.color.WHITE,
-                font_size=14,
-                bold=True,
-            )
-            self.camera.position = preserve_state_from.camera.position
-            self.player.sprite.center_x = preserve_state_from.player.sprite.center_x
-            self.player.sprite.center_y = preserve_state_from.player.sprite.center_y
-            self.player.facing = preserve_state_from.player.facing
-            self.player.pressed_directions = list(
-                preserve_state_from.player.pressed_directions
-            )
-            self.player.change_x = preserve_state_from.player.change_x
-            self.player.change_y = preserve_state_from.player.change_y
-            self.player.sprite.animation = preserve_state_from.player.sprite.animation
-            self.player.sprite.time = preserve_state_from.player.sprite.time
-
-        else:
-            self.loadout = Loadout([Boomerang(), Sword()])
-            self.score = 0
-            self.score_text = arcade.Text(
-                "Score: 0",
-                HUD_ICON_MARGIN,
-                HUD_ICON_MARGIN,
-                arcade.color.WHITE,
-                font_size=14,
-                bold=True,
-            )
+        self.loadout = Loadout([Boomerang(), Sword()])
+        self.score = 0
+        self.score_text = arcade.Text(
+            "Score: 0",
+            HUD_ICON_MARGIN,
+            HUD_ICON_MARGIN,
+            arcade.color.WHITE,
+            font_size=14,
+            bold=True,
+        )
 
         self._minimap_chunk_text = arcade.Text(
             "",
@@ -152,22 +126,7 @@ class GameView(arcade.View):
         self.holes = []
         self.enemies = []
 
-        if preserve_state_from is not None:
-            self.grounds.extend(preserve_state_from.grounds)
-            self.static_obstacles.extend(preserve_state_from.static_obstacles)
-            self.obstacles.extend(preserve_state_from.obstacles)
-            self.lava.extend(preserve_state_from.lava)
-            self.crystals.extend(preserve_state_from.crystals)
-            self.holes.extend(preserve_state_from.holes)
-            self.enemies.extend(preserve_state_from.enemies)
-
-            for enemy in preserve_state_from.enemies: # propagate event to enemies
-                enemy.on_map_swap(self.map, self.player, lambda: self.obstacles)
-
-            if new_chunks:
-                self._patch_from_new_chunks(new_chunks)
-        else:
-            self._load_sprites_from_map()
+        self._load_sprites_from_map()
 
         self.hole_danger_zone = compute_hole_danger_zone(self.holes)
         self._sync_gate_obstacles()
@@ -176,8 +135,8 @@ class GameView(arcade.View):
             self.player.sprite, self.obstacles
         )
 
-        if self.chunked_map_manager is not None: # so that everything is safe
-            self.chunked_map_manager.on_map_update = self.swap_in_new_game_map  # we'll give CMM the function so that it manages it
+        if self.chunked_map_manager is not None:
+            self.chunked_map_manager.on_map_update = self.on_map_update
 
     def _load_sprites_from_map(self) -> None:
         for x, y, cell in self.map.items():
@@ -432,12 +391,6 @@ class GameView(arcade.View):
         if symbol == arcade.key.ESCAPE:
             self._reset_game()
             return
-
-        if symbol == arcade.key.T:
-            print("Swap")
-            self.swap_in_new_game_map(self.map)
-            return
-
         if symbol == arcade.key.D:
             px, py = self.player.pos
             self.loadout.use(px, py, self.player.facing)
@@ -460,10 +413,17 @@ class GameView(arcade.View):
         if direction is not None:
             self.player.on_direction_release(direction)
 
-    def swap_in_new_game_map(self, new_map: Map, new_chunks: list[tuple[int, int]] | None = None) -> None:
-        print("Swapping in new map")
-        new_view = GameView(new_map, self.SGS, preserve_state_from=self, chunked_map_manager=self.chunked_map_manager, new_chunks=new_chunks)
-        self.window.show_view(new_view)
+    def on_map_update(self, new_map: Map, new_chunks: list[tuple[int, int]] | None = None) -> None:
+        self.map = new_map
+        self.world_width = new_map.width * TILE_SIZE
+        self.world_height = new_map.height * TILE_SIZE
+
+        if new_chunks:
+            self._patch_from_new_chunks(new_chunks)
+            self.hole_danger_zone = compute_hole_danger_zone(self.holes)
+
+        for enemy in self.enemies:
+            enemy.on_map_swap(self.map, self.player, lambda: self.obstacles)
 
     def _reset_game(self) -> None:
         if self.chunked_map_manager is not None:
@@ -491,7 +451,7 @@ class GameView(arcade.View):
             for local_y in range(CHUNK_SIZE):
                 for local_x in range(CHUNK_SIZE):
                     abs_x = chunk_x * CHUNK_SIZE + local_x
-                    abs_y = chunk_y * CHUNK_SIZE + (CHUNK_SIZE - 1 - local_y)
+                    abs_y = chunk_y * CHUNK_SIZE + local_y
 
                     cell = self.map.get(abs_x, abs_y)
                     world_x = grid_to_pixels(abs_x)

@@ -30,6 +30,8 @@ class Map: # const
     _player_start_x: int
     _player_start_y: int
     _graph: nx.Graph[TypeNode]
+    _nodes_by_index: dict[tuple[int, int], TypeNode]
+    _pending_chunk_coords: set[tuple[int, int]]
 
     def __init__(
         self,
@@ -60,7 +62,10 @@ class Map: # const
                     chunk_grid.append(row)
                 self._chunks[(chunk_x, chunk_y)] = Chunk(chunk_x, chunk_y, chunk_grid)
 
-        self._graph = self.__build_graph()
+        self._graph = nx.Graph()
+        self._nodes_by_index = {}
+        self._pending_chunk_coords = set()
+        self.__build_graph()
 
     @classmethod
     def from_chunks(
@@ -80,7 +85,10 @@ class Map: # const
         instance._player_start_y = player_start_y
         instance._width = None
         instance._height = None
-        instance._graph = instance.__build_graph()
+        instance._graph = nx.Graph()
+        instance._nodes_by_index = {}
+        instance._pending_chunk_coords = set()
+        instance.__build_graph()
         return instance
 
     @property
@@ -114,6 +122,30 @@ class Map: # const
     @property
     def graph(self) -> nx.Graph[TypeNode]:
         return self._graph
+
+    def add_chunk(self, chunk: Chunk) -> None:
+        """Add a chunk to the map. Graph is NOT updated until regenerate_graph() is called."""
+        coord = (chunk.chunk_x, chunk.chunk_y)
+        self._chunks[coord] = chunk
+        self._pending_chunk_coords.add(coord)
+
+    def regenerate_graph(self) -> None:
+        """Incrementally update graph for all pending chunks."""
+        if not self._pending_chunk_coords:
+            return
+
+        def pending_cells():
+            for chunk_x, chunk_y in self._pending_chunk_coords:
+                chunk = self._chunks[(chunk_x, chunk_y)]
+                for local_y in range(CHUNK_SIZE):
+                    for local_x in range(CHUNK_SIZE):
+                        abs_x = chunk_x * CHUNK_SIZE + local_x
+                        abs_y = chunk_y * CHUNK_SIZE + local_y
+                        yield (abs_x, abs_y, chunk.get(local_x, local_y))
+
+        new_indices = self._build_nodes_for_cells(pending_cells())
+        self._build_edges_for_indices(new_indices, skip_dedup=True)
+        self._pending_chunk_coords.clear()
 
     def get(self, x: int, y: int) -> GridCell:
         if self._width is not None and self._height is not None:
@@ -150,12 +182,13 @@ class Map: # const
     def __cell_navmesh_positions(self, grid_coordinate: int) -> list[float]:
         return navmesh_positions_in_cell(grid_coordinate, NAVMESH_NODES_PER_CELL)
 
-    @profile
-    def __build_graph(self) -> nx.Graph[TypeNode]:
-        graph: nx.Graph[TypeNode] = nx.Graph() # A NetworkX graph that will hold all walkable positions and their connections.
-        nodes_by_index: dict[tuple[int, int], TypeNode] = {} # A dictionary to map grid cell + local navmesh indices to the actual node in pixel coordinates.
+    def _build_nodes_for_cells(
+        self,
+        cells: Iterator[tuple[int, int, GridCell]],
+    ) -> set[tuple[int, int]]:
+        new_indices: set[tuple[int, int]] = set()
 
-        for x, y, cell in self.items():
+        for x, y, cell in cells:
             if not self.__can_go_here(x, y):
                 continue
 
@@ -171,47 +204,68 @@ class Map: # const
                             nearby_bushes.append(
                                 (grid_to_pixels(bx), grid_to_pixels(by))
                             )
-                    except IndexError: # since our map is dynamic we do this, this is cleaner
+                    except IndexError:
                         pass
 
             for local_x, node_x in enumerate(x_positions):
                 for local_y, node_y in enumerate(y_positions):
-                    if any(  # skip nodes that are too close to bush
+                    if any(
                         hypot(node_x - bush_x, node_y - bush_y)
                         < MAP_GRAPH_BAD_BUSH_RADIUS
                         for bush_x, bush_y in nearby_bushes
                     ):
                         continue
 
-                    node = (node_x, node_y)
-                    graph.add_node(node)
-                    nodes_by_index[
-                        (
-                            x * NAVMESH_NODES_PER_CELL + local_x,
-                            y * NAVMESH_NODES_PER_CELL + local_y,
-                        )
-                    ] = node
+                    index = (
+                        x * NAVMESH_NODES_PER_CELL + local_x,
+                        y * NAVMESH_NODES_PER_CELL + local_y,
+                    )
+                    if index in self._nodes_by_index:
+                        continue
 
-        for index_x, index_y in nodes_by_index:
-            node_x, node_y = nodes_by_index[(index_x, index_y)]
+                    node = (node_x, node_y)
+                    self._graph.add_node(node)
+                    self._nodes_by_index[index] = node
+                    new_indices.add(index)
+
+        return new_indices
+
+    def _build_edges_for_indices(
+        self,
+        indices: set[tuple[int, int]],
+        *,
+        skip_dedup: bool = False,
+    ) -> None:
+        for index_x, index_y in indices:
+            node_x, node_y = self._nodes_by_index[(index_x, index_y)]
             for dx, dy in product((-1, 0, 1), repeat=2):
                 if dx == 0 and dy == 0:
                     continue
 
                 neighbor_index = (index_x + dx, index_y + dy)
-                neighbor = nodes_by_index.get(neighbor_index)
+                neighbor = self._nodes_by_index.get(neighbor_index)
                 if neighbor is None:
                     continue
-                if neighbor_index < (index_x, index_y):
+                if not skip_dedup and neighbor_index < (index_x, index_y):
                     continue
 
-                graph.add_edge(
+                self._graph.add_edge(
                     (node_x, node_y),
                     neighbor,
                     weight=hypot(neighbor[0] - node_x, neighbor[1] - node_y),
                 )
 
-        return graph
+    @profile
+    def __build_graph(self) -> nx.Graph[TypeNode]:
+        self._graph.clear()
+        self._nodes_by_index.clear()
+
+        new_indices = self._build_nodes_for_cells(self.items())
+        self._build_edges_for_indices(
+            set(self._nodes_by_index.keys()), skip_dedup=False
+        )
+
+        return self._graph
 
 
 _CHAR_TO_CELL: dict[str, GridCell] = {

@@ -1,0 +1,47 @@
+width: 40
+height: 15
+switches:
+  - id: first
+    x: 1
+    y: 7
+    # this switch is off when the game starts (no 'state')
+  - id: second
+    x: 8
+    y: 6
+    state: on # this switch is on when the game starts
+gates:
+  - x: 5
+    y: 7
+    # open the gate iff the switch 'first' is on *and* the switch 'second' is *not* on
+    open_if:
+      and:
+        - switch_is_on: first
+        - not:
+          - switch_is_on: second
+gates:
+  - x: 10
+    y: 3
+    # open the gate iff the switch 'first' is off *or* the switch 'second' is off
+    open_if:
+      or:
+        - not:
+          - switch_is_on: first
+        - not:
+          - switch_is_on: second
+---
+
+   *               S     x
+                         x    *   *
+                       * x
+          s        xxxxxxx            s
+      xxx *   xx
+       ^                     xxx
+ ^  |   v    xxxxxxxxxx        x
+          *                    x   *
+       S    b         S     *  x
+   *   O        *
+          |
+      xx     s        xs
+   P      *           x       *
+
+---

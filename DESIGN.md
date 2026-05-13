@@ -442,3 +442,9 @@ Nombre de laves	    Avec SH	    Sans SH	Accélération
 Avec le spatial hash, le temps reste constant (~5–8 µs) quel que soit le nombre de sprites. Sans spatial hash, ça dégrade linéairement.
 
 on a aussi rajouté une classe qui wrap en decorateur des fonctions qu'on veut profiler, pour ne pas rajouter/enlever bcp de code, pour prototyper rapidement (profiler_helper.py).
+
+### Week 12
+
+"Vous pouvez ajouter les méthodes et attributs que vous voulez à Map. Les instances de cette classe doivent cependant rester immuables." depuis le professeur, donc on va refactor la map, car on pensait que toutes les instances de Map et tout ce qui est dans Map est immuable, mais en fait c'est que l'instance, et donc on peut rajouter des méthodes pour patcher la Map en live au lieu de tout reallocate, ce qui va donc enlever le lag spike durant la génération (car on avait le graphe pour les slimes qui se bougent qui se recréait à chaque récréation de la map, donc en O(n). Maintenant comme c'est deterministe et on considère que le size des chunks est petit et O(1), on a que mtn l'algorithme de generation de graph est O(1) en temps) (si on générait n chunks dans un for, alors on aurait O(n^2) temps avec la methode ancienne car miscomprenention et maintenant O(n)).
+
+avant ça allait 300ms→400ms→500ms pour générer 3 chunks à chaque fois que la map devenait + grande, maintenant c'est 100ms constant pour 3 chunks.
