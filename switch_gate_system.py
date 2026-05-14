@@ -1,7 +1,7 @@
 from __future__ import annotations # to not crash and burn, for future references, since we can't have .h files because this is python
 
 from enum import Enum, auto
-from typing import Any
+from typing import TypeAlias
 
 import arcade
 from utils import grid_to_pixels
@@ -14,13 +14,16 @@ from textures import (
 from constants import SCALE
 
 
+OpenIfExpr: TypeAlias = dict[str, "str | list[OpenIfExpr]"] # recursive type to type whatever our gates are going to have as a binary tree of expressions
+
+
 class SwitchState(Enum):
-    OFF = auto()  # the order is important here.
+    OFF = auto()
     ON = auto()
 
 
 class GateState(Enum):
-    CLOSED = auto()  # the order is also important here.
+    CLOSED = auto()
     OPEN = auto()
 
 
@@ -86,14 +89,14 @@ class Switch(arcade.Sprite):
 class Gate(arcade.Sprite):
     grid_x: int
     grid_y: int
-    open_if: dict[str, Any]
+    open_if: OpenIfExpr
     sensitivity: set[str] = set()
     state: GateState = GateState.CLOSED
     _system: SwitchGateSystem
     _draw_list: arcade.SpriteList[arcade.Sprite]
 
     def __init__(
-        self, x: int, y: int, open_if: dict[str, Any], system: SwitchGateSystem
+        self, x: int, y: int, open_if: OpenIfExpr, system: SwitchGateSystem
     ) -> None:
         self.grid_x = x
         self.grid_y = y
@@ -109,35 +112,41 @@ class Gate(arcade.Sprite):
     def __hash__(self) -> int:
         return hash((self.grid_x, self.grid_y))
 
-    def _compute_sensitivity(self, conditions: dict[str, Any] | list) -> set[str]:
+    def _compute_sensitivity(self, conditions: OpenIfExpr | list[OpenIfExpr]) -> set[str]:
         r: set[str] = set()
 
         if isinstance(conditions, list):
             for condition in conditions:
                 r.update(self._compute_sensitivity(condition))
-        else:
-            for key, value in conditions.items():
-                if key == "switch_is_on":
-                    r.add(value)
-                else:
-                    r.update(self._compute_sensitivity(value))
+            return r
+
+        for key, value in conditions.items():
+            if key == "switch_is_on":
+                assert isinstance(value, str)
+                r.add(value)
+            elif isinstance(value, list):
+                r.update(self._compute_sensitivity(value))
         return r
 
     def compute_state(self) -> GateState:
         switches = {s.id: s.get_state() for s in self._system.switches}
         print(f"Recomputed state for gate {self.grid_x}, {self.grid_y}")
 
-        def evaluate(conditions: dict[str, Any] | list) -> bool:
+        def evaluate(conditions: OpenIfExpr | list[OpenIfExpr]) -> bool:
             if isinstance(conditions, list):
                 return any(evaluate(c) for c in conditions)
             for key, value in conditions.items():
                 if key == "switch_is_on":
+                    assert isinstance(value, str)
                     return switches.get(value) == SwitchState.ON
                 elif key == "not":
+                    assert isinstance(value, list)
                     return not evaluate(value)
                 elif key == "and":
+                    assert isinstance(value, list)
                     return all(evaluate(item) for item in value)
                 elif key == "or":
+                    assert isinstance(value, list)
                     return any(evaluate(item) for item in value)
             return False
 
@@ -183,7 +192,6 @@ class SwitchGateSystem:
         return self._gate_configs
 
     def add_tiled_copy(self, tile_x: int, tile_y: int, map_width: int, map_height: int) -> None:
-        """Create switches and gates for a tile copy at the given tile offset."""
         if tile_x == 0 and tile_y == 0:
             return
 
@@ -207,24 +215,30 @@ class SwitchGateSystem:
         for gate_config in self._gate_configs:
             new_x = gate_config["x"] + tile_x * map_width
             new_y = gate_config["y"] + tile_y * map_height
-            new_open_if = self._rewrite_open_if(gate_config["open_if"], prefix)
+            open_if = gate_config["open_if"]
+            assert isinstance(open_if, dict)
+            new_open_if = self._rewrite_open_if(open_if, prefix)
             gate = Gate(new_x, new_y, new_open_if, self)
             self.gates.append(gate)
 
         self._populate_switch_impact_gates()
 
-    def _rewrite_open_if(self, open_if: Any, prefix: str) -> Any:
-        if isinstance(open_if, list):
-            return [self._rewrite_open_if(item, prefix) for item in open_if]
-        result = {}
+    def _rewrite_open_if(self, open_if: OpenIfExpr, prefix: str) -> OpenIfExpr:
+        result: OpenIfExpr = {}
         for key, value in open_if.items():
+            assert isinstance(key, str)
             if key == "switch_is_on":
+                assert isinstance(value, str)
                 result[key] = f"{value}_{prefix}"
             elif key in ("and", "or", "not"):
-                result[key] = self._rewrite_open_if(value, prefix)
+                assert isinstance(value, list)
+                result[key] = self._rewrite_open_if_list(value, prefix)
             else:
                 result[key] = value
         return result
+
+    def _rewrite_open_if_list(self, items: list[OpenIfExpr], prefix: str) -> list[OpenIfExpr]:
+        return [self._rewrite_open_if(item, prefix) for item in items]
 
     def _parse_switch(self, switch_data: dict) -> Switch:
         id = switch_data["id"]
@@ -241,6 +255,7 @@ class SwitchGateSystem:
         x = gate_data["x"]
         y = gate_data["y"]
         open_if = gate_data["open_if"]
+        assert isinstance(open_if, dict)
         return Gate(x, y, open_if, self)
 
     def get_switch(self, id: str) -> Switch:
@@ -251,9 +266,7 @@ class SwitchGateSystem:
     ) -> None:  # subscribe gate to this switch so we can call its recalculation function (compute state) when this switch changes
         for gate in self.gates:
             for switch_id in gate.sensitivity:
-                self.get_switch(switch_id).subscribe(
-                    gate
-                )  # to then update the gate's state when the switch changes automatically and reactively.
+                self.get_switch(switch_id).subscribe(gate) # to then update the gate's state when the switch changes automatically and reactively.
 
     def draw(self) -> None:
         for gate in self.gates:
