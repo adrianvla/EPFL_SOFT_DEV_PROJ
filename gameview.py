@@ -1,3 +1,4 @@
+import math
 from typing import Final
 
 import arcade
@@ -13,6 +14,7 @@ from constants import (
     MAX_WINDOW_HEIGHT,
     MAX_WINDOW_WIDTH,
     SCALE,
+    SIMULATION_DISTANCE_RADIUS,
     SLIME_BOUNDARY_SIZE,
     TILE_SIZE,
     DRAW_NAVMESHES,
@@ -68,6 +70,10 @@ class GameView(arcade.View):
     chunked_map_manager: ChunkedMapManager | None # or else tests break, we want to have a toggleable infinite map
     _minimap_chunk_text: arcade.Text
     _minimap_pos_text: arcade.Text
+
+    _entities_by_chunk: dict[tuple[int, int], set[Enemy]]
+    _enemy_to_chunks: dict[Enemy, set[tuple[int, int]]]
+    _simulated_enemies: set[Enemy]
 
     def __init__(
         self,
@@ -126,6 +132,10 @@ class GameView(arcade.View):
         self.holes = []
         self.enemies = []
 
+        self._entities_by_chunk = {}
+        self._enemy_to_chunks = {}
+        self._simulated_enemies = set()
+
         self._load_sprites_from_map()
 
         self.hole_danger_zone = compute_hole_danger_zone(self.holes)
@@ -155,17 +165,89 @@ class GameView(arcade.View):
             elif cell == GridCell.CRYSTAL:
                 self.crystals.append(Crystal(x, y, SCALE))
             elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):
-                self.enemies.append(Spinner(x, y, cell == GridCell.SPINNER_H, self.map, SCALE))
+                enemy = Spinner(x, y, cell == GridCell.SPINNER_H, self.map, SCALE)
+                self.enemies.append(enemy)
+                self._register_enemy_chunks(enemy)
             elif cell == GridCell.HOLE:
                 self.holes.append(Hole(x, y, SCALE))
             elif cell == GridCell.BAT:
-                self.enemies.append(Bat(x, y, SCALE))
+                enemy = Bat(x, y, SCALE)
+                self.enemies.append(enemy)
+                self._register_enemy_chunks(enemy)
             elif cell == GridCell.SLIME:
-                self.enemies.append(Slime(x, y, SCALE, self.map, self.player, lambda: self.obstacles))
+                enemy = Slime(x, y, SCALE, self.map, self.player, lambda: self.obstacles)
+                self.enemies.append(enemy)
+                self._register_enemy_chunks(enemy)
             elif cell == GridCell.LAVA:
                 sprite = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
                 sprite.position = (world_x, world_y)
                 self.lava.append(sprite)
+
+    def _get_chunks_for_enemy(self, enemy: Enemy) -> set[tuple[int, int]]:
+        chunk_size_px = CHUNK_SIZE * TILE_SIZE
+        if hasattr(enemy, "boundary"): # si l'enemy a une boundary
+            left, right, bottom, top = enemy.boundary.AABB()
+            if math.isinf(left):
+                left = enemy.center_x
+            if math.isinf(right):
+                right = enemy.center_x
+            if math.isinf(bottom):
+                bottom = enemy.center_y
+            if math.isinf(top):
+                top = enemy.center_y
+        else:
+            left = right = enemy.center_x
+            bottom = top = enemy.center_y
+        min_cx = int(left // chunk_size_px)
+        max_cx = int(right // chunk_size_px)
+        min_cy = int(bottom // chunk_size_px)
+        max_cy = int(top // chunk_size_px)
+        return {
+            (cx, cy)
+            for cx in range(min_cx, max_cx + 1)
+            for cy in range(min_cy, max_cy + 1)
+        }
+
+    def _register_enemy_chunks(self, enemy: Enemy) -> None:
+        chunks = self._get_chunks_for_enemy(enemy)
+        self._enemy_to_chunks[enemy] = chunks
+        for chunk in chunks: #setdefault ici, si la key n'existe pas alors elle est initializée.
+            self._entities_by_chunk.setdefault(chunk, set()).add(enemy)
+
+    def _unregister_enemy_chunks(self, enemy: Enemy) -> None:
+        old_chunks = self._enemy_to_chunks.pop(enemy, set())
+        for chunk in old_chunks:
+            if chunk in self._entities_by_chunk:
+                self._entities_by_chunk[chunk].discard(enemy)
+                if not self._entities_by_chunk[chunk]:
+                    del self._entities_by_chunk[chunk]
+
+    def _update_enemy_chunk_mapping(self, enemy: Enemy) -> None:
+        old_chunks = self._enemy_to_chunks.get(enemy)
+        new_chunks = self._get_chunks_for_enemy(enemy)
+        if old_chunks == new_chunks:
+            return
+        if old_chunks is not None:
+            for chunk in old_chunks - new_chunks:
+                self._entities_by_chunk[chunk].discard(enemy)
+                if not self._entities_by_chunk[chunk]:
+                    del self._entities_by_chunk[chunk]
+        for chunk in new_chunks - (old_chunks or set()):
+            self._entities_by_chunk.setdefault(chunk, set()).add(enemy)
+        self._enemy_to_chunks[enemy] = new_chunks
+
+    def _get_enemies_in_simulation_range(self) -> set[Enemy]:
+        px, py = self.player.pos
+        chunk_size_px = CHUNK_SIZE * TILE_SIZE
+        pcx = int(px // chunk_size_px)
+        pcy = int(py // chunk_size_px)
+        simulated: set[Enemy] = set()
+        for dy in range(-SIMULATION_DISTANCE_RADIUS, SIMULATION_DISTANCE_RADIUS + 1):
+            for dx in range(-SIMULATION_DISTANCE_RADIUS, SIMULATION_DISTANCE_RADIUS + 1):
+                chunk = (pcx + dx, pcy + dy)
+                if chunk in self._entities_by_chunk:
+                    simulated.update(self._entities_by_chunk[chunk])
+        return simulated
 
     def _draw_minimap(self) -> None:
         if self.chunked_map_manager is None:
@@ -207,18 +289,32 @@ class GameView(arcade.View):
         grid_origin_x = bg_left + 4
         grid_origin_y = bg_bottom + 4 + 2 * LINE_HEIGHT + 4
 
+        simulated_chunks = set()
+        for dy in range(-SIMULATION_DISTANCE_RADIUS, SIMULATION_DISTANCE_RADIUS + 1):
+            for dx in range(-SIMULATION_DISTANCE_RADIUS, SIMULATION_DISTANCE_RADIUS + 1):
+                simulated_chunks.add((player_cx + dx, player_cy + dy))
+
+        simulated_enemy_chunks = set()
+        for enemy in self._simulated_enemies:
+            for chunk in self._enemy_to_chunks.get(enemy, set()):
+                simulated_enemy_chunks.add(chunk)
+
         for cx, cy in chunks:
             rel_x = cx - min_cx
             rel_y = cy - min_cy
             left = grid_origin_x + rel_x * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
             bottom = grid_origin_y + rel_y * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
-            is_player_chunk = (cx, cy) == (player_cx, player_cy)
-            color = arcade.color.RED if is_player_chunk else arcade.color.WHITE
-            width = 2 if is_player_chunk else 1
-            arcade.draw_rect_outline(
+            if (cx, cy) == (player_cx, player_cy):
+                color = arcade.color.RED
+            elif (cx, cy) in simulated_chunks:
+                color = arcade.color.BLUE
+            elif (cx, cy) in simulated_enemy_chunks:
+                color = arcade.color.GREEN
+            else:
+                color = arcade.color.WHITE
+            arcade.draw_rect_filled(
                 arcade.LBWH(left, bottom, MINIMAP_CHUNK_SIZE, MINIMAP_CHUNK_SIZE),
                 color,
-                width,
             )
 
         text_x = bg_left + bg_w - 4
@@ -244,7 +340,7 @@ class GameView(arcade.View):
                 hole.draw()
             for crystal in self.crystals:
                 crystal.draw()
-            for enemy in self.enemies:
+            for enemy in self._simulated_enemies:
                 enemy.draw()
             if not self.loadout.is_sword_active:
                 self.player.draw()
@@ -264,7 +360,7 @@ class GameView(arcade.View):
                 for node in self.map.graph.nodes:
                     arcade.draw_circle_filled(node[0], node[1], 2, arcade.color.BLACK)
 
-                for enemy in self.enemies:
+                for enemy in self._simulated_enemies:
                     if isinstance(enemy, Slime) and enemy.path:
                         arcade.draw_line_strip(
                             [
@@ -325,6 +421,10 @@ class GameView(arcade.View):
             crystal.on_update(delta_time)
 
         for enemy in self.enemies:
+            self._update_enemy_chunk_mapping(enemy)
+
+        self._simulated_enemies = self._get_enemies_in_simulation_range()
+        for enemy in self._simulated_enemies:
             enemy.on_update(delta_time)
 
         px, py = self.player.pos
@@ -339,6 +439,7 @@ class GameView(arcade.View):
         )
         for s in killed:
             self.enemies.remove(s)
+            self._unregister_enemy_chunks(s)
         for c in collected:
             self._collect_crystal(c)
 
@@ -379,7 +480,7 @@ class GameView(arcade.View):
                 crystal.collect()
                 self._collect_crystal(crystal)
 
-        if any(arcade.check_for_collision(self.player.sprite, s) for s in self.enemies):
+        if any(arcade.check_for_collision(self.player.sprite, s) for s in self._simulated_enemies):
             self._reset_game()
             return
 
@@ -469,13 +570,19 @@ class GameView(arcade.View):
                     elif cell == GridCell.CRYSTAL:
                         self.crystals.append(Crystal(abs_x, abs_y, SCALE))
                     elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):
-                        self.enemies.append(Spinner(abs_x, abs_y, cell == GridCell.SPINNER_H, self.map, SCALE))
+                        enemy = Spinner(abs_x, abs_y, cell == GridCell.SPINNER_H, self.map, SCALE)
+                        self.enemies.append(enemy)
+                        self._register_enemy_chunks(enemy)
                     elif cell == GridCell.HOLE:
                         self.holes.append(Hole(abs_x, abs_y, SCALE))
                     elif cell == GridCell.BAT:
-                        self.enemies.append(Bat(abs_x, abs_y, SCALE))
+                        enemy = Bat(abs_x, abs_y, SCALE)
+                        self.enemies.append(enemy)
+                        self._register_enemy_chunks(enemy)
                     elif cell == GridCell.SLIME:
-                        self.enemies.append(Slime(abs_x, abs_y, SCALE, self.map, self.player, lambda: self.obstacles))
+                        enemy = Slime(abs_x, abs_y, SCALE, self.map, self.player, lambda: self.obstacles)
+                        self.enemies.append(enemy)
+                        self._register_enemy_chunks(enemy)
                     elif cell == GridCell.LAVA:
                         sprite = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
                         sprite.position = (world_x, world_y)

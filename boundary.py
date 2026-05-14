@@ -17,6 +17,10 @@ class Boundary(ABC):
     def recenter(self, x: float, y: float) -> None:
         """Recenter the boundary on (x, y) without changing its size."""
 
+    @abstractmethod
+    def AABB(self) -> tuple[float, float, float, float]:
+        ...
+
 
 class RectangularBoundary(Boundary):
     """An axis-aligned rectangular boundary defined by left/right/bottom/top edges."""
@@ -61,6 +65,9 @@ class RectangularBoundary(Boundary):
         self._bottom = y - half_h
         self._top = y + half_h
 
+    def AABB(self) -> tuple[float, float, float, float]:
+        return (self._left, self._right, self._bottom, self._top)
+
 
 class CircleBoundary(Boundary):
     """A circular boundary defined by a center and radius."""
@@ -99,3 +106,11 @@ class CircleBoundary(Boundary):
     def recenter(self, x: float, y: float) -> None:
         self._center_x = x
         self._center_y = y
+
+    def AABB(self) -> tuple[float, float, float, float]:
+        return (
+            self._center_x - self._radius,
+            self._center_x + self._radius,
+            self._center_y - self._radius,
+            self._center_y + self._radius,
+        )

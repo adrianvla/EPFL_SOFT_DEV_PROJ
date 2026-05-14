@@ -448,3 +448,18 @@ on a aussi rajouté une classe qui wrap en decorateur des fonctions qu'on veut p
 "Vous pouvez ajouter les méthodes et attributs que vous voulez à Map. Les instances de cette classe doivent cependant rester immuables." depuis le professeur, donc on va refactor la map, car on pensait que toutes les instances de Map et tout ce qui est dans Map est immuable, mais en fait c'est que l'instance, et donc on peut rajouter des méthodes pour patcher la Map en live au lieu de tout reallocate, ce qui va donc enlever le lag spike durant la génération (car on avait le graphe pour les slimes qui se bougent qui se recréait à chaque récréation de la map, donc en O(n). Maintenant comme c'est deterministe et on considère que le size des chunks est petit et O(1), on a que mtn l'algorithme de generation de graph est O(1) en temps) (si on générait n chunks dans un for, alors on aurait O(n^2) temps avec la methode ancienne car miscomprenention et maintenant O(n)).
 
 avant ça allait 300ms→400ms→500ms pour générer 3 chunks à chaque fois que la map devenait + grande, maintenant c'est 100ms constant pour 3 chunks.
+
+Comme ça marche lentement quand il y a bcp d'entités, on va ajouter une Simulation distance. On va donc mettre par chunk ceux qui doivent se faire updater quand le chunk est loadé (dans le rayon Simulation Distance Radius du joueur).
+On calcule donc un dict de Enemy -> set de coordonnées de chunks, pour avoir ce qu'affecte un Enemy, et _entities_by_chunk pour savoir dans quels chunks quels ennemis faudrait loader.
+_simulated_enemies est un set d'ennemis qui sont dans la simulation distance du joueur, et donc qui doivent être simulés.
+Pour cela on calcule le AABB (axis-aligned bounding box, ou tout simplement (x_min, x_max, y_min, y_max) du Boundary) des bounding boxes.
+Comme Gameview s'occupe de la simulation, on lui a juste rajouté des méthodes, en voici la liste:
+- _get_chunks_for_enemy(enemy): retourne un set de chunks que l'ennemi touche. Utilisée pour savoir quels chunks doivent être affectés par l'ennemi.
+- _register_enemy_chunks(enemy): update _enemy_to_chunks et _entities_by_chunk
+- _unregister_enemy_chunks(enemy): fait l'inverse de ce qui est en haut (quand un enemy meurt/disparaît par exemple)
+- _update_enemy_chunk_mapping(enemy): marche comme register_enemy_chunks mais update au lieu de overwrite
+- _get_enemies_in_simulation_range(): retourne un set d'ennemis qu'il faut simuler
+- 
+On a fait comme cela pour précalculer qui doit être simulé où.
+
+Dans la minimap on a indiqué en bleu quels chunks sont simulés (ceux qui sont dans la simulation distance), et en vert ceux qui contiennent des entités qui sont simulés (un spinner va s'activer dans beaucoup de chunks qui ne sont pas dans la simulation distance car sa boundary est dans un chunk qui est à coté du joueur par exemple).

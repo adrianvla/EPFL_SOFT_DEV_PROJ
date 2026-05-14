@@ -75,3 +75,6 @@ MAP_GENERATION_SEED: Final[int] = 42
 """Seed for the map generation."""
 
 MAP_GENERATION_RADIUS: Final[int] = 1
+
+SIMULATION_DISTANCE_RADIUS: Final[int] = 1
+"""Chunks within this radius of the player have their entities simulated."""

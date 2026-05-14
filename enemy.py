@@ -5,12 +5,15 @@ from collections.abc import Callable
 
 import arcade
 
+from boundary import Boundary
 from map import Map
 from player import Player
 
 
 class Enemy(arcade.TextureAnimationSprite, ABC):
     """Abstract base class for all enemies."""
+
+    boundary: Boundary
 
     def __init__(self, animation: arcade.TextureAnimation, scale: float) -> None:
         super().__init__(animation=animation, scale=scale)
