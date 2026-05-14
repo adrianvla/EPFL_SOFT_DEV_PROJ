@@ -1,3 +1,4 @@
+"""
 import cProfile
 import pstats
 from functools import wraps
@@ -50,3 +51,4 @@ class AggregatedProfiler:
         self._call_count = 0
 
 profile = AggregatedProfiler(print_to='profile.prof')
+"""

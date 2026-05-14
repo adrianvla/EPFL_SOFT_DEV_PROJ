@@ -32,7 +32,7 @@ def main() -> None:
     game_view = GameView(game_map, sgs, chunked_map_manager=cmm)
     window.show_view(game_view)
     arcade.run()
-    game_view.on_update.print_stats()
+    # game_view.on_update.print_stats()
 
 
 if __name__ == "__main__":

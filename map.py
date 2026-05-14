@@ -10,7 +10,7 @@ from cell_types import GridCell, InvalidMapFileException
 from chunk import Chunk
 from constants import CHUNK_SIZE, NAVMESH_NODES_PER_CELL, MAP_GRAPH_BAD_BUSH_RADIUS
 from graph_utils import TypeNode, navmesh_positions_in_cell
-from profiler_helper import profile
+# from profiler_helper import profile
 from switch_gate_system import SwitchGateSystem
 from utils import grid_to_pixels
 import yaml
@@ -134,7 +134,7 @@ class Map: # const
         if not self._pending_chunk_coords:
             return
 
-        def pending_cells():
+        def pending_cells() -> Iterator[tuple[int, int, GridCell]]:
             for chunk_x, chunk_y in self._pending_chunk_coords:
                 chunk = self._chunks[(chunk_x, chunk_y)]
                 for local_y in range(CHUNK_SIZE):
@@ -255,7 +255,7 @@ class Map: # const
                     weight=hypot(neighbor[0] - node_x, neighbor[1] - node_y),
                 )
 
-    @profile
+    # @profile
     def __build_graph(self) -> nx.Graph[TypeNode]:
         self._graph.clear()
         self._nodes_by_index.clear()
