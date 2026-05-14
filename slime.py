@@ -11,6 +11,7 @@ from constants import (
     NAVMESH_NODES_PER_CELL,
     SLIME_BOUNDARY_SIZE,
     SLIME_SPEED,
+    TILE_SIZE,
 )
 from enemy import Enemy
 from graph_utils import TypeNode, nearest_navmesh_coordinate
@@ -29,6 +30,7 @@ class Slime(Enemy):
     _map: Map
     _path: list[TypeNode]
     _goal: TypeNode | None
+    _last_player_cell: tuple[int, int] | None
 
     @staticmethod
     def _compute_boundary(x: int, y: int) -> RectangularBoundary:
@@ -61,6 +63,7 @@ class Slime(Enemy):
         self._rng = rng if rng is not None else random.Random()
         self._path = []
         self._goal = None
+        self._last_player_cell = None
         self.destination = (float(grid_to_pixels(x)), float(grid_to_pixels(y)))
         self.__pick_random_path()
 
@@ -103,13 +106,17 @@ class Slime(Enemy):
             return
 
         try:
-            path = nx.dijkstra_path(
-                self._map.graph, start, goal, weight="weight"
-            )  # "weight" is the attr we used to add weights to our edges in Map's __build_graph
+            path = nx.astar_path(
+                self._map.graph,
+                start,
+                goal,
+                heuristic=lambda a, b: hypot(a[0] - b[0], a[1] - b[1]),
+                weight="weight",
+            )
         except (
             nx.NetworkXNoPath,
             nx.NodeNotFound,
-        ):  # we didn't find anything, so just no path no goal
+        ):
             self._path = []
             self._goal = None
             self.destination = (self.center_x, self.center_y)
@@ -170,6 +177,7 @@ class Slime(Enemy):
         self._walls = walls
         self._path = []
         self._goal = None
+        self._last_player_cell = None
 
     def on_map_swap(
         self,
@@ -186,7 +194,11 @@ class Slime(Enemy):
         if arcade.has_line_of_sight(  # if we can see the player, we set the path to the player
             (self.center_x, self.center_y), self.player.pos, self._walls()
         ):
-            self.__set_path_to(self.player.pos)
+            px, py = self.player.pos
+            player_cell = (int(px // TILE_SIZE), int(py // TILE_SIZE))
+            if player_cell != self._last_player_cell or not self._path:
+                self._last_player_cell = player_cell
+                self.__set_path_to(self.player.pos)
         elif not self._path:  # else we pick a random path
             self.__pick_random_path()
 

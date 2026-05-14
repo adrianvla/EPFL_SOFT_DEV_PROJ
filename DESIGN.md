@@ -470,3 +470,5 @@ Refactor: Les enemis (pas tous) ont une static method _compute_boundary qui reto
 Rajout de TiledChunkedMapManager qui hérite de ChunkedMapManager, mais qui génère les chunks à partir d'une map finie en utilisant le modulo. C'est pour avoir des maps plus intéressantes que le simple random (modulo car on suppose que les maps peuvent ne pas avoir des width et height qui sont des multiples de CHUNK_SIZE).
 
 Ajout à la minimap de simulated / total entities pour deboggage.
+
+Les slimes était un très grand bottleneck. On recalcule le path que quand la cellule du joueur change, et on a changé l'algorithme à A* avec l'heuristique de distance euclidienne.
