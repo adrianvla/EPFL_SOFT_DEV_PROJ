@@ -1,13 +1,13 @@
 import sys
 import arcade
 
-from chunked_map import ChunkedMapManager
+from chunked_map import ChunkedMapManager, TiledChunkedMapManager
 from constants import MAX_WINDOW_HEIGHT, MAX_WINDOW_WIDTH, WINDOW_TITLE
 from gameview import GameView
 from map import InvalidMapFileException, load_map_from_file
 from switch_gate_system import SwitchGateSystem
 
-DEFAULT_MAP_PATH = "maps/map1.txt"
+DEFAULT_MAP_PATH = "maps/map2.txt"
 
 
 def main() -> None:
@@ -23,10 +23,9 @@ def main() -> None:
             sys.exit(1)
         cmm = ChunkedMapManager.from_map(game_map)
     else:
-        cmm = ChunkedMapManager()
-        cmm.update((0, 0)) # generate chunk (0,0)
-        game_map = cmm.build_map()
-        sgs = SwitchGateSystem([], [])
+        game_map, sgs = load_map_from_file(DEFAULT_MAP_PATH)
+        cmm = TiledChunkedMapManager(game_map, sgs)
+        cmm.update((0, 0))
 
     window = arcade.Window(MAX_WINDOW_WIDTH, MAX_WINDOW_HEIGHT, WINDOW_TITLE)
     game_view = GameView(game_map, sgs, chunked_map_manager=cmm)

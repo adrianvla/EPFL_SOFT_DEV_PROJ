@@ -5,29 +5,15 @@ from cell_types import GridCell
 from chunk import Chunk
 from constants import CHUNK_SIZE, MAP_GENERATION_SEED, MAP_GENERATION_RADIUS, TILE_SIZE
 from map import Map
+from switch_gate_system import SwitchGateSystem
 # from profiler_helper import profile
-
-
-def _generate_cell( #btw this is just a test
-        chunk_x: int, chunk_y: int, local_x: int, local_y: int
-) -> GridCell:
-    random.seed(MAP_GENERATION_SEED + chunk_x * 1000 + chunk_y * 10000 + local_x * 7 + local_y * 13)
-    rand = random.random()
-    if rand < 0.9:
-        return GridCell.GRASS
-    elif rand < 0.95:
-        return GridCell.BUSH
-    elif rand < 0.99:
-        return GridCell.BAT
-    else:
-        return GridCell.CRYSTAL
 
 
 class ChunkedMapManager:
     _memory: dict[tuple[int, int], Chunk]
     _current_map: Map | None
     _chunk_size: Final[int] = CHUNK_SIZE
-    _auto_expand: bool # if true will generate map
+    _auto_expand: bool
     on_map_update: Callable[[Map, list[tuple[int, int]]], None] | None = None
 
     def __init__(self, auto_expand: bool = True) -> None:
@@ -89,12 +75,32 @@ class ChunkedMapManager:
 
         return Map.from_chunks(chunks, player_start_x, player_start_y)
 
+    def _generate_cell(
+        self, chunk_x: int, chunk_y: int, local_x: int, local_y: int
+    ) -> GridCell:
+        random.seed(
+            MAP_GENERATION_SEED
+            + chunk_x * 1000
+            + chunk_y * 10000
+            + local_x * 7
+            + local_y * 13
+        )
+        rand = random.random()
+        if rand < 0.9:
+            return GridCell.GRASS
+        elif rand < 0.95:
+            return GridCell.BUSH
+        elif rand < 0.99:
+            return GridCell.BAT
+        else:
+            return GridCell.CRYSTAL
+
     def _generate_chunk(self, chunk_x: int, chunk_y: int) -> Chunk:
         grid = []
         for local_y in range(self._chunk_size - 1, -1, -1):
             row = []
             for local_x in range(self._chunk_size):
-                cell = _generate_cell(chunk_x, chunk_y, local_x, local_y)
+                cell = self._generate_cell(chunk_x, chunk_y, local_x, local_y)
                 row.append(cell)
             grid.append(row)
         return Chunk(chunk_x, chunk_y, grid)
@@ -111,7 +117,7 @@ class ChunkedMapManager:
         return list(self._memory.keys())
 
     @classmethod
-    def from_map(cls, game_map: Map) -> "ChunkedMapManager": # it will init
+    def from_map(cls, game_map: Map) -> "ChunkedMapManager":
         cmm = cls(auto_expand=False)
         for chunk_y in range((game_map.height + CHUNK_SIZE - 1) // CHUNK_SIZE):
             for chunk_x in range((game_map.width + CHUNK_SIZE - 1) // CHUNK_SIZE):
@@ -129,3 +135,52 @@ class ChunkedMapManager:
                 chunk = Chunk(chunk_x, chunk_y, grid)
                 cmm._memory[(chunk_x, chunk_y)] = chunk
         return cmm
+
+
+class TiledChunkedMapManager(ChunkedMapManager):
+    def __init__(self, base_map: Map, base_sgs: "SwitchGateSystem") -> None:
+        super().__init__(auto_expand=True)
+        self._base_map = base_map
+        self._base_sgs = base_sgs
+        self._materialized_tiles: set[tuple[int, int]] = {(0, 0)}
+
+    def _generate_cell(
+        self, chunk_x: int, chunk_y: int, local_x: int, local_y: int
+    ) -> GridCell:
+        abs_x = chunk_x * self._chunk_size + local_x
+        abs_y = chunk_y * self._chunk_size + local_y
+        base_x = abs_x % self._base_map.width
+        base_y = abs_y % self._base_map.height
+        return self._base_map.get(base_x, base_y)
+
+    def _generate_chunk(self, chunk_x: int, chunk_y: int) -> Chunk:
+        chunk = super()._generate_chunk(chunk_x, chunk_y)
+        self._materialize_tile_copies_for_chunk(chunk_x, chunk_y)
+        return chunk
+
+    def _materialize_tile_copies_for_chunk(self, chunk_x: int, chunk_y: int) -> None:
+        abs_x_start = chunk_x * self._chunk_size
+        abs_x_end = abs_x_start + self._chunk_size - 1
+        abs_y_start = chunk_y * self._chunk_size
+        abs_y_end = abs_y_start + self._chunk_size - 1
+        map_w = self._base_map.width
+        map_h = self._base_map.height
+        min_tx = abs_x_start // map_w
+        max_tx = abs_x_end // map_w
+        min_ty = abs_y_start // map_h
+        max_ty = abs_y_end // map_h
+        for tx in range(min_tx, max_tx + 1):
+            for ty in range(min_ty, max_ty + 1):
+                tile_x_start = tx * map_w
+                tile_x_end = tile_x_start + map_w - 1
+                tile_y_start = ty * map_h
+                tile_y_end = tile_y_start + map_h - 1
+                if (
+                    abs_x_start <= tile_x_end
+                    and abs_x_end >= tile_x_start
+                    and abs_y_start <= tile_y_end
+                    and abs_y_end >= tile_y_start
+                ):
+                    if (tx, ty) not in self._materialized_tiles:
+                        self._base_sgs.add_tiled_copy(tx, ty, map_w, map_h)
+                        self._materialized_tiles.add((tx, ty))

@@ -135,8 +135,10 @@ class Gate(arcade.Sprite):
                     return switches.get(value) == SwitchState.ON
                 elif key == "not":
                     return not evaluate(value)
-                elif key in ("and", "or"):
-                    return evaluate(value)
+                elif key == "and":
+                    return all(evaluate(item) for item in value)
+                elif key == "or":
+                    return any(evaluate(item) for item in value)
             return False
 
         return GateState.OPEN if evaluate(self.open_if) else GateState.CLOSED
@@ -158,21 +160,81 @@ class Gate(arcade.Sprite):
 class SwitchGateSystem:
     switches: list[Switch]
     gates: list[Gate]
-    _id_to_switch: dict[str, Switch] = {}
+    _id_to_switch: dict[str, Switch]
+    _switch_configs: list[dict]
+    _gate_configs: list[dict]
 
     def __init__(self, switches: list[dict], gates: list[dict]) -> None:
+        self._switch_configs = list(switches)
+        self._gate_configs = list(gates)
+        self._id_to_switch = {}
         self.switches = [self._parse_switch(s) for s in switches]
         self.gates = [self._parse_gate(g) for g in gates]
         for switch in self.switches:
             self._id_to_switch[switch.id] = switch
         self._populate_switch_impact_gates()
 
+    @property
+    def switch_configs(self) -> list[dict]:
+        return self._switch_configs
+
+    @property
+    def gate_configs(self) -> list[dict]:
+        return self._gate_configs
+
+    def add_tiled_copy(self, tile_x: int, tile_y: int, map_width: int, map_height: int) -> None:
+        """Create switches and gates for a tile copy at the given tile offset."""
+        if tile_x == 0 and tile_y == 0:
+            return
+
+        prefix = f"{tile_x}_{tile_y}"
+
+        for sw_config in self._switch_configs:
+            new_id = f"{sw_config['id']}_{prefix}"
+            if new_id in self._id_to_switch:
+                continue
+            new_x = sw_config["x"] + tile_x * map_width
+            new_y = sw_config["y"] + tile_y * map_height
+            state_val = sw_config.get("state", "off")
+            if isinstance(state_val, bool):
+                state = SwitchState.ON if state_val else SwitchState.OFF
+            else:
+                state = SwitchState.ON if state_val == "on" else SwitchState.OFF
+            switch = Switch(new_id, new_x, new_y, state)
+            self.switches.append(switch)
+            self._id_to_switch[new_id] = switch
+
+        for gate_config in self._gate_configs:
+            new_x = gate_config["x"] + tile_x * map_width
+            new_y = gate_config["y"] + tile_y * map_height
+            new_open_if = self._rewrite_open_if(gate_config["open_if"], prefix)
+            gate = Gate(new_x, new_y, new_open_if, self)
+            self.gates.append(gate)
+
+        self._populate_switch_impact_gates()
+
+    def _rewrite_open_if(self, open_if: Any, prefix: str) -> Any:
+        if isinstance(open_if, list):
+            return [self._rewrite_open_if(item, prefix) for item in open_if]
+        result = {}
+        for key, value in open_if.items():
+            if key == "switch_is_on":
+                result[key] = f"{value}_{prefix}"
+            elif key in ("and", "or", "not"):
+                result[key] = self._rewrite_open_if(value, prefix)
+            else:
+                result[key] = value
+        return result
+
     def _parse_switch(self, switch_data: dict) -> Switch:
         id = switch_data["id"]
         x = switch_data["x"]
         y = switch_data["y"]
-        state_str = switch_data.get("state", "off")
-        state = SwitchState.ON if state_str == "on" else SwitchState.OFF
+        state_val = switch_data.get("state", "off")
+        if isinstance(state_val, bool):
+            state = SwitchState.ON if state_val else SwitchState.OFF
+        else:
+            state = SwitchState.ON if state_val == "on" else SwitchState.OFF
         return Switch(id, x, y, state)
 
     def _parse_gate(self, gate_data: dict) -> Gate:

@@ -463,3 +463,8 @@ Comme Gameview s'occupe de la simulation, on lui a juste rajouté des méthodes,
 On a fait comme cela pour précalculer qui doit être simulé où.
 
 Dans la minimap on a indiqué en bleu quels chunks sont simulés (ceux qui sont dans la simulation distance), et en vert ceux qui contiennent des entités qui sont simulés (un spinner va s'activer dans beaucoup de chunks qui ne sont pas dans la simulation distance car sa boundary est dans un chunk qui est à coté du joueur par exemple).
+
+On va rajouter maintenant une map infinie à partir de map existantes, avec tiling et modulo.
+Refactor: Les enemis ont une static method _compute_boundary qui retourne une Boundary, avant le spinner avait ses propres fonctions. (donc plus de compute_spinner_limits). elle est @staticmethod pour pouvoir la tester plus facilement
+
+Rajout de TiledChunkedMapManager qui hérite de ChunkedMapManager, mais qui génère les chunks à partir d'une map finie en utilisant le modulo. C'est pour avoir des maps plus intéressantes que le simple random (modulo car on suppose que les maps peuvent ne pas avoir des width et height qui sont des multiples de CHUNK_SIZE).

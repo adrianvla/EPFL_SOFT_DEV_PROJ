@@ -24,6 +24,15 @@ class Enemy(arcade.TextureAnimationSprite, ABC):
     def on_update(self, delta_time: float) -> None:
         """Update the enemy state each frame."""
 
+    @staticmethod
+    def _compute_boundary(*args: Any, **kwargs: Any) -> Boundary:
+        """Optional: compute the movement boundary for this enemy type.
+
+        Subclasses may implement this as a @staticmethod to encapsulate
+        boundary creation logic. Signatures vary by enemy type.
+        """
+        raise NotImplementedError
+
     def on_map_swap(
         self,
         game_map: Map,

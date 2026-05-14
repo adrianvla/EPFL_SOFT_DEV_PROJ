@@ -7,7 +7,7 @@ import arcade
 from boundary import Boundary, RectangularBoundary
 from constants import SPINNER_SPEED, TILE_SIZE
 from enemy import Enemy
-from map import Map, compute_spinner_limits
+from map import Map
 from player import Player
 from textures import ANIMATION_SPINNER
 from utils import grid_to_pixels
@@ -23,50 +23,61 @@ class Spinner(Enemy):
     change_x: float
     change_y: float
 
+    @staticmethod
+    def _compute_boundary(game_map: Map, x: int, y: int, horizontal: bool) -> RectangularBoundary:
+        if horizontal:
+            start, fixed = x, y
+            end = game_map.width
+        else:
+            start, fixed = y, x
+            end = game_map.height
+
+        lo = start
+        for c in range(start - 1, -1, -1):
+            check_x = c if horizontal else fixed
+            check_y = fixed if horizontal else c
+            if not game_map.can_go_here(check_x, check_y):
+                break
+            lo = c
+
+        hi = start
+        for c in range(start + 1, end):
+            check_x = c if horizontal else fixed
+            check_y = fixed if horizontal else c
+            if not game_map.can_go_here(check_x, check_y):
+                break
+            hi = c
+
+        if horizontal:
+            return RectangularBoundary(
+                left=float(grid_to_pixels(lo)),
+                right=float(grid_to_pixels(hi)),
+                bottom=float("-inf"),
+                top=float("inf"),
+            )
+        return RectangularBoundary(
+            left=float("-inf"),
+            right=float("inf"),
+            bottom=float(grid_to_pixels(lo)),
+            top=float(grid_to_pixels(hi)),
+        )
+
     def __init__(
         self, x: int, y: int, horizontal: bool, game_map: Map, scale: float
     ) -> None:
         super().__init__(animation=ANIMATION_SPINNER, scale=scale)
         self.position = (grid_to_pixels(x), grid_to_pixels(y))
         self._horizontal = horizontal
-
-        lo, hi = compute_spinner_limits(game_map, x, y, horizontal)
-
         if horizontal:
             self.change_x = +SPINNER_SPEED
-            self.boundary = RectangularBoundary(
-                left=float(grid_to_pixels(lo)),
-                right=float(grid_to_pixels(hi)),
-                bottom=float("-inf"),
-                top=float("inf"),
-            )
         else:
             self.change_y = +SPINNER_SPEED
-            self.boundary = RectangularBoundary(
-                left=float("-inf"),
-                right=float("inf"),
-                bottom=float(grid_to_pixels(lo)),
-                top=float(grid_to_pixels(hi)),
-            )
+        self.boundary = Spinner._compute_boundary(game_map, x, y, horizontal)
 
     def update_map(self, game_map: Map) -> None:
         gx = round((self.center_x - TILE_SIZE // 2) / TILE_SIZE)
         gy = round((self.center_y - TILE_SIZE // 2) / TILE_SIZE)
-        lo, hi = compute_spinner_limits(game_map, gx, gy, self._horizontal)
-        if self._horizontal:
-            self.boundary = RectangularBoundary(
-                left=float(grid_to_pixels(lo)),
-                right=float(grid_to_pixels(hi)),
-                bottom=float("-inf"),
-                top=float("inf"),
-            )
-        else:
-            self.boundary = RectangularBoundary(
-                left=float("-inf"),
-                right=float("inf"),
-                bottom=float(grid_to_pixels(lo)),
-                top=float(grid_to_pixels(hi)),
-            )
+        self.boundary = Spinner._compute_boundary(game_map, gx, gy, self._horizontal)
 
     def on_map_swap(
         self,

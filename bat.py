@@ -27,20 +27,20 @@ class Bat(Enemy):
     center_x: float
     center_y: float
 
+    @staticmethod
+    def _compute_boundary(x: int, y: int) -> CircleBoundary:
+        px = grid_to_pixels(x)
+        py = grid_to_pixels(y)
+        return CircleBoundary(px, py, BAT_BOUNDARY_RADIUS)
+
     def __init__(
         self, x: int, y: int, scale: float, rng: random.Random | None = None
     ) -> None:
         super().__init__(animation=ANIMATION_BAT, scale=scale)
-
-        px = grid_to_pixels(x)
-        py = grid_to_pixels(y)
-        self.position = (px, py)
-
-        self.boundary: Boundary = CircleBoundary(px, py, BAT_BOUNDARY_RADIUS)
-        self.direction = AngledDirection(0.0)  # starts heading east
-        self._rng = (
-            rng if rng is not None else random.Random()
-        )  # to choose the seed if we need to
+        self.position = (grid_to_pixels(x), grid_to_pixels(y))
+        self.boundary = Bat._compute_boundary(x, y)
+        self.direction = AngledDirection(0.0)
+        self._rng = rng if rng is not None else random.Random()
 
     def on_map_swap(
         self,

@@ -175,7 +175,7 @@ class Map: # const
                         abs_y = chunk_y * CHUNK_SIZE + local_y
                         yield (abs_x, abs_y, chunk.get(local_x, local_y))
 
-    def __can_go_here(self, x: int, y: int) -> bool:
+    def can_go_here(self, x: int, y: int) -> bool:
         cell = self.get(x, y)
         return cell not in (GridCell.HOLE, GridCell.BUSH, GridCell.GATE)
 
@@ -189,7 +189,7 @@ class Map: # const
         new_indices: set[tuple[int, int]] = set()
 
         for x, y, cell in cells:
-            if not self.__can_go_here(x, y):
+            if not self.can_go_here(x, y):
                 continue
 
             x_positions = self.__cell_navmesh_positions(x)
@@ -393,32 +393,4 @@ def load_map_from_file(path: str) -> tuple[Map, SwitchGateSystem]:
         return load_map_from_string(f.read())
 
 
-def compute_spinner_limits(
-    game_map: Map, x: int, y: int, horizontal: bool
-) -> tuple[int, int]:
-    """Scan outward from (x, y) to find the nearest bush or map edge in each direction.
 
-    Returns (lo, hi) absolute grid coordinates for the spinner's movement range.
-    """
-    if horizontal:
-        start, fixed = x, y
-        end = game_map.width
-        get = lambda c, f: game_map.get(c, f)
-    else:
-        start, fixed = y, x
-        end = game_map.height
-        get = lambda c, f: game_map.get(f, c)
-
-    lo = start
-    for c in range(start - 1, -1, -1):
-        if get(c, fixed) == GridCell.BUSH:
-            break
-        lo = c
-
-    hi = start
-    for c in range(start + 1, end):
-        if get(c, fixed) == GridCell.BUSH:
-            break
-        hi = c
-
-    return (lo, hi)

@@ -18,7 +18,6 @@ gates:
         - switch_is_on: first
         - not:
           - switch_is_on: second
-gates:
   - x: 10
     y: 3
     # open the gate iff the switch 'first' is off *or* the switch 'second' is off

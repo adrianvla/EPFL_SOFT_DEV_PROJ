@@ -30,6 +30,18 @@ class Slime(Enemy):
     _path: list[TypeNode]
     _goal: TypeNode | None
 
+    @staticmethod
+    def _compute_boundary(x: int, y: int) -> RectangularBoundary:
+        px = grid_to_pixels(x)
+        py = grid_to_pixels(y)
+        half_size = SLIME_BOUNDARY_SIZE / 2
+        return RectangularBoundary(
+            left=px - half_size,
+            right=px + half_size,
+            bottom=py - half_size,
+            top=py + half_size,
+        )
+
     def __init__(
         self,
         x: int,
@@ -41,24 +53,15 @@ class Slime(Enemy):
         rng: random.Random | None = None,
     ) -> None:
         super().__init__(animation=ANIMATION_SLIME, scale=scale)
-        px = grid_to_pixels(x)
-        py = grid_to_pixels(y)
-        self.position = (px, py)
+        self.position = (grid_to_pixels(x), grid_to_pixels(y))
         self._map = game_map
         self.player = player
         self._walls = walls
-
-        half_size = SLIME_BOUNDARY_SIZE / 2
-        self.boundary = RectangularBoundary(
-            left=px - half_size,
-            right=px + half_size,
-            bottom=py - half_size,
-            top=py + half_size,
-        )
+        self.boundary = Slime._compute_boundary(x, y)
         self._rng = rng if rng is not None else random.Random()
         self._path = []
         self._goal = None
-        self.destination = (float(px), float(py))
+        self.destination = (float(grid_to_pixels(x)), float(grid_to_pixels(y)))
         self.__pick_random_path()
 
     @property
