@@ -6,7 +6,7 @@ import arcade
 from bat import Bat
 from boomerang import Boomerang
 from boundary import CircleBoundary, RectangularBoundary
-from chunked_map import ChunkedMapManager
+from chunked_map import ChunkedMapManager, TiledChunkedMapManager
 from constants import (
     BAT_BOUNDARY_RADIUS,
     CAMERA_MARGIN,
@@ -136,7 +136,14 @@ class GameView(arcade.View):
         self._enemy_to_chunks = {}
         self._simulated_enemies = set()
 
-        self._load_sprites_from_map()
+        if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
+            self.chunked_map_manager.on_map_update = self.on_map_update
+            if isinstance(self.chunked_map_manager, TiledChunkedMapManager):
+                self._patch_from_new_chunks(self.chunked_map_manager.loaded_chunks)
+            else:
+                self._load_sprites_from_map()
+        else:
+            self._load_sprites_from_map()
 
         self.hole_danger_zone = compute_hole_danger_zone(self.holes)
         self._sync_gate_obstacles()
@@ -144,9 +151,6 @@ class GameView(arcade.View):
         self.physics_engine = arcade.PhysicsEngineSimple(
             self.player.sprite, self.obstacles
         )
-
-        if self.chunked_map_manager is not None:
-            self.chunked_map_manager.on_map_update = self.on_map_update
 
     def _load_sprites_from_map(self) -> None:
         for x, y, cell in self.map.items():
@@ -277,7 +281,7 @@ class GameView(arcade.View):
         grid_h = rows * MINIMAP_CHUNK_SIZE + (rows - 1) * MINIMAP_GAP
 
         bg_w = grid_w + 8
-        bg_h = grid_h + 8 + 2 * LINE_HEIGHT + 4
+        bg_h = grid_h + 8 + 3 * LINE_HEIGHT + 4
         bg_left = self.window.width - MINIMAP_MARGIN - bg_w
         bg_bottom = MINIMAP_MARGIN
 
@@ -287,7 +291,7 @@ class GameView(arcade.View):
         )
 
         grid_origin_x = bg_left + 4
-        grid_origin_y = bg_bottom + 4 + 2 * LINE_HEIGHT + 4
+        grid_origin_y = bg_bottom + 4 + 3 * LINE_HEIGHT + 4
 
         simulated_chunks = set()
         for dy in range(-SIMULATION_DISTANCE_RADIUS, SIMULATION_DISTANCE_RADIUS + 1):
@@ -318,7 +322,7 @@ class GameView(arcade.View):
             )
 
         text_x = bg_left + bg_w - 4
-        text_y = bg_bottom + 4 + LINE_HEIGHT
+        text_y = bg_bottom + 4 + 2 * LINE_HEIGHT
         self._minimap_chunk_text.text = f"Chunk: ({player_cx}, {player_cy})"
         self._minimap_chunk_text.x = text_x
         self._minimap_chunk_text.y = text_y
@@ -328,6 +332,16 @@ class GameView(arcade.View):
         self._minimap_pos_text.x = text_x
         self._minimap_pos_text.y = text_y - LINE_HEIGHT
         self._minimap_pos_text.draw()
+
+        entity_text = arcade.Text(
+            f"Entities: {len(self._simulated_enemies)} / {len(self.enemies)}",
+            text_x,
+            text_y - 2 * LINE_HEIGHT,
+            arcade.color.WHITE,
+            font_size=10,
+            anchor_x="right",
+        )
+        entity_text.draw()
 
     def on_draw(self) -> None:
         self.clear()
@@ -554,7 +568,7 @@ class GameView(arcade.View):
                     abs_x = chunk_x * CHUNK_SIZE + local_x
                     abs_y = chunk_y * CHUNK_SIZE + local_y
 
-                    cell = self.map.get(abs_x, abs_y)
+                    cell = chunk.get(local_x, local_y)
                     world_x = grid_to_pixels(abs_x)
                     world_y = grid_to_pixels(abs_y)
 

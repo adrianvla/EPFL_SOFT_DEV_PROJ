@@ -2,7 +2,7 @@ import sys
 import arcade
 
 from chunked_map import ChunkedMapManager, TiledChunkedMapManager
-from constants import MAX_WINDOW_HEIGHT, MAX_WINDOW_WIDTH, WINDOW_TITLE
+from constants import MAX_WINDOW_HEIGHT, MAX_WINDOW_WIDTH, TILE_SIZE, WINDOW_TITLE
 from gameview import GameView
 from map import InvalidMapFileException, load_map_from_file
 from switch_gate_system import SwitchGateSystem
@@ -27,7 +27,14 @@ def main() -> None:
         cmm = TiledChunkedMapManager(game_map, sgs)
         cmm.update((0, 0))
 
-    window = arcade.Window(MAX_WINDOW_WIDTH, MAX_WINDOW_HEIGHT, WINDOW_TITLE)
+    if cmm._auto_expand:
+        window_width = MAX_WINDOW_WIDTH
+        window_height = MAX_WINDOW_HEIGHT
+    else:
+        window_width = min(MAX_WINDOW_WIDTH, game_map.width * TILE_SIZE)
+        window_height = min(MAX_WINDOW_HEIGHT, game_map.height * TILE_SIZE)
+
+    window = arcade.Window(window_width, window_height, WINDOW_TITLE)
     game_view = GameView(game_map, sgs, chunked_map_manager=cmm)
     window.show_view(game_view)
     arcade.run()

@@ -11,6 +11,7 @@ from map import Map
 from player import Player
 from textures import ANIMATION_SPINNER
 from utils import grid_to_pixels
+from cell_types import GridCell
 
 
 class Spinner(Enemy):
@@ -36,7 +37,10 @@ class Spinner(Enemy):
         for c in range(start - 1, -1, -1):
             check_x = c if horizontal else fixed
             check_y = fixed if horizontal else c
-            if not game_map.can_go_here(check_x, check_y):
+            try:
+                if game_map.get(check_x, check_y) == GridCell.BUSH: # forgot about the spec, the spec says that it must be a bush so we can't use game_map.can_go_here
+                    break
+            except IndexError:
                 break
             lo = c
 
@@ -44,7 +48,10 @@ class Spinner(Enemy):
         for c in range(start + 1, end):
             check_x = c if horizontal else fixed
             check_y = fixed if horizontal else c
-            if not game_map.can_go_here(check_x, check_y):
+            try:
+                if game_map.get(check_x, check_y) == GridCell.BUSH:
+                    break
+            except IndexError:
                 break
             hi = c
 

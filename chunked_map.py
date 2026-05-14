@@ -14,12 +14,14 @@ class ChunkedMapManager:
     _current_map: Map | None
     _chunk_size: Final[int] = CHUNK_SIZE
     _auto_expand: bool
+    _source_map: Map | None
     on_map_update: Callable[[Map, list[tuple[int, int]]], None] | None = None
 
     def __init__(self, auto_expand: bool = True) -> None:
         self._memory = {}
         self._current_map = None
         self._auto_expand = auto_expand
+        self._source_map = None
 
     # @profile
     def update(self, player_position: tuple[float, float]) -> None:
@@ -73,6 +75,11 @@ class ChunkedMapManager:
             player_start_x = (min_cx + max_cx + 1) * self._chunk_size // 2
             player_start_y = (min_cy + max_cy + 1) * self._chunk_size // 2
 
+        if self._source_map is not None:
+            return Map.from_chunks(
+                chunks, player_start_x, player_start_y,
+                self._source_map.width, self._source_map.height
+            )
         return Map.from_chunks(chunks, player_start_x, player_start_y)
 
     def _generate_cell(
@@ -119,6 +126,7 @@ class ChunkedMapManager:
     @classmethod
     def from_map(cls, game_map: Map) -> "ChunkedMapManager":
         cmm = cls(auto_expand=False)
+        cmm._source_map = game_map
         for chunk_y in range((game_map.height + CHUNK_SIZE - 1) // CHUNK_SIZE):
             for chunk_x in range((game_map.width + CHUNK_SIZE - 1) // CHUNK_SIZE):
                 grid = []

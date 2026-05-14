@@ -468,3 +468,5 @@ On va rajouter maintenant une map infinie à partir de map existantes, avec tili
 Refactor: Les enemis (pas tous) ont une static method _compute_boundary qui retourne une Boundary, avant le spinner avait ses propres fonctions. (donc plus de compute_spinner_limits). elle est @staticmethod pour pouvoir la tester plus facilement
 
 Rajout de TiledChunkedMapManager qui hérite de ChunkedMapManager, mais qui génère les chunks à partir d'une map finie en utilisant le modulo. C'est pour avoir des maps plus intéressantes que le simple random (modulo car on suppose que les maps peuvent ne pas avoir des width et height qui sont des multiples de CHUNK_SIZE).
+
+Ajout à la minimap de simulated / total entities pour deboggage.

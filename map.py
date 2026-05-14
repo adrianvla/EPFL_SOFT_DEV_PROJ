@@ -73,6 +73,8 @@ class Map: # const
         chunks: dict[tuple[int, int], Chunk],
         player_start_x: int,
         player_start_y: int,
+        width: int | None = None,
+        height: int | None = None,
     ) -> "Map":
         """Create a Map from existing Chunk objects.
 
@@ -83,8 +85,8 @@ class Map: # const
         instance._chunks = dict(chunks)
         instance._player_start_x = player_start_x
         instance._player_start_y = player_start_y
-        instance._width = None
-        instance._height = None
+        instance._width = width
+        instance._height = height
         instance._graph = nx.Graph()
         instance._nodes_by_index = {}
         instance._pending_chunk_coords = set()
@@ -176,7 +178,10 @@ class Map: # const
                         yield (abs_x, abs_y, chunk.get(local_x, local_y))
 
     def can_go_here(self, x: int, y: int) -> bool:
-        cell = self.get(x, y)
+        try:
+            cell = self.get(x, y)
+        except IndexError:
+            return False
         return cell not in (GridCell.HOLE, GridCell.BUSH, GridCell.GATE)
 
     def __cell_navmesh_positions(self, grid_coordinate: int) -> list[float]:
