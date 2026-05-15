@@ -130,7 +130,7 @@ class Gate(arcade.Sprite):
 
     def compute_state(self) -> GateState:
         switches = {s.id: s.get_state() for s in self._system.switches}
-        print(f"Recomputed state for gate {self.grid_x}, {self.grid_y}")
+        # print(f"Recomputed state for gate {self.grid_x}, {self.grid_y}")
 
         def evaluate(conditions: OpenIfExpr | list[OpenIfExpr]) -> bool:
             if isinstance(conditions, list):

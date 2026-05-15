@@ -472,3 +472,11 @@ Rajout de TiledChunkedMapManager qui hérite de ChunkedMapManager, mais qui gén
 Ajout à la minimap de simulated / total entities pour deboggage.
 
 Les slimes était un très grand bottleneck. On recalcule le path que quand la cellule du joueur change, et on a changé l'algorithme à A* avec l'heuristique de distance euclidienne.
+
+On a décidé de faire un unloading de chunks car le jeut lagait quand on avait beaucoup de chunks. On a donc fait un dict _sprites_by_chunk qui a remplacé _entities_by_chunk. Sur la minimap les chunks blancs sont les chunks qu'on pourrait unload, car ils ne sont pas verts i.e. il n'y a pas d'entité qui update dans ce chunk, pas bleus donc qui sont dans la render distance, ni rouge i.e. là où il y a le joueur.
+
+On a aussi rajouté _deleted_chunks, pour que la minimap les montre en gris (ceux qui sont en blanc sont enlevés donc la minimap était pratiquement toujours constante).
+Quand les chunks sont unloadés, on a utilisé _sprites_by_chunk pour les enlever.
+
+Grâce à tout cela, le FPS est pratiquement constant.
+
