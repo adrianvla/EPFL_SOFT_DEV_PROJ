@@ -412,7 +412,8 @@ class GameView(arcade.View):
         self._sync_gate_obstacles()
         self._update_entities(delta_time)
         self._update_camera()
-        self._check_collisions()
+        if self._check_collisions():
+            return
 
         if self.chunked_map_manager is not None:
             self.chunked_map_manager.update(self.player.pos)
@@ -485,8 +486,7 @@ class GameView(arcade.View):
             cam_y = py + CAMERA_MARGIN - vh / 2
 
         self.camera.position = (cam_x, cam_y)
-
-    def _check_collisions(self) -> None:
+    def _check_collisions(self) -> bool: # was changed to bool, to return True when the player must die, and if so to exit out of the update function to not generate excess chunks, bug fixed
         for crystal in self.crystals[:]:
             if not crystal.collected and arcade.check_for_collision(
                 self.player.sprite, crystal
@@ -496,11 +496,14 @@ class GameView(arcade.View):
 
         if any(arcade.check_for_collision(self.player.sprite, s) for s in self._simulated_enemies):
             self._reset_game()
-            return
+            return True
 
         px, py = self.player.pos
         if (round(px), round(py)) in self.hole_danger_zone:
             self._reset_game()
+            return True
+
+        return False
 
     def on_key_press(self, symbol: int, modifiers: int) -> None:
         if symbol == arcade.key.ESCAPE:
