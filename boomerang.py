@@ -76,6 +76,11 @@ class Boomerang(Weapon):
             return [], []
 
         self._sprite.update_animation(delta_time)
+        self._sprite.hit_box = arcade.hitbox.RotatableHitBox(
+            self._sprite.texture.hit_box_points,
+            position=self._sprite.position,
+            scale=(self._sprite.scale_x, self._sprite.scale_y),
+        )
         killed: set[Enemy] = set()
 
         if self.state == BoomerangState.LAUNCHING:

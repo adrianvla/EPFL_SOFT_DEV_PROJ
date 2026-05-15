@@ -24,6 +24,18 @@ class Enemy(arcade.TextureAnimationSprite, ABC):
     def on_update(self, delta_time: float) -> None:
         """Update the enemy state each frame."""
 
+    def _update_hitbox(self) -> None:
+        """Rebuild the hitbox from the current animation frame.
+
+        Arcade does not update hitboxes automatically when a
+        TextureAnimationSprite changes frame, so we do it manually.
+        """
+        self.hit_box = arcade.hitbox.RotatableHitBox(
+            self.texture.hit_box_points,
+            position=self.position,
+            scale=(self.scale_x, self.scale_y),
+        )
+
     def on_map_swap(
         self,
         game_map: Map,

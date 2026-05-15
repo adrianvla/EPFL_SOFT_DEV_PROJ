@@ -190,6 +190,7 @@ class Slime(Enemy):
 
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)
+        self._update_hitbox()
 
         if arcade.has_line_of_sight(  # if we can see the player, we set the path to the player
             (self.center_x, self.center_y), self.player.pos, self._walls()

@@ -19,6 +19,11 @@ class Crystal(arcade.TextureAnimationSprite):
         if self.collected:
             return
         self.update_animation(delta_time)
+        self.hit_box = arcade.hitbox.RotatableHitBox(
+            self.texture.hit_box_points,
+            position=self.position,
+            scale=(self.scale_x, self.scale_y),
+        )
 
     def collect(self) -> None:
         """Mark the crystal as collected and play the collection sound."""

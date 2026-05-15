@@ -81,12 +81,12 @@ class Sword(Weapon):
             self._active = False
             return [], []
 
-        killed: list[Enemy] = []
+        killed: set[Enemy] = set()
         collected: list[Crystal] = []
 
         for s in enemies:
             if arcade.check_for_collision(self._sprite, s):
-                killed.append(s)
+                killed.add(s)
 
         for c in crystals:
             if not c.collected and arcade.check_for_collision(self._sprite, c):
@@ -101,7 +101,7 @@ class Sword(Weapon):
             else:
                 self._hit_switches.discard(switch.id)
 
-        return killed, collected
+        return list(killed), collected
 
     def draw(self) -> None:
         if self._active:

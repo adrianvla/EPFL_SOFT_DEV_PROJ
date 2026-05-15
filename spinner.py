@@ -96,6 +96,7 @@ class Spinner(Enemy):
 
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)
+        self._update_hitbox()
 
         next_x = float(self.center_x) + self.change_x
         next_y = float(self.center_y) + self.change_y

@@ -52,6 +52,7 @@ class Bat(Enemy):
 
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)
+        self._update_hitbox()
 
         next_x = float(self.center_x) + self.direction.dx * BAT_SPEED
         next_y = float(self.center_y) + self.direction.dy * BAT_SPEED

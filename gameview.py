@@ -489,9 +489,13 @@ class GameView(arcade.View):
             self.crystals,
             self.SGS.switches,
         )
-        for s in killed:
-            self.enemies.remove(s)
+        for s in set(killed):
+            if s in self.enemies:
+                self.enemies.remove(s)
             self._unregister_enemy_chunks(s)
+            for chunk_sprites in self._sprites_by_chunk.values():
+                chunk_sprites.discard(s)
+            self._simulated_enemies.discard(s)
         for c in collected:
             self._collect_crystal(c)
 
