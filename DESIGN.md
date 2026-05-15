@@ -480,3 +480,11 @@ Quand les chunks sont unloadés, on a utilisé _sprites_by_chunk pour les enleve
 
 Grâce à tout cela, le FPS est pratiquement constant.
 
+*Enlevage du lag spike*
+Il reste le lag spike qui se produit lors de génération de chunks, quand de nouveaux se font générer, les autres se font enlever.
+On a donc décidé ceci: comme un chunk ne consomme pas beaucoup de mémoire, on ne va pas refaire une map (dans remove_chunks). Cela garde les chunks unloadés en mémoire, mais le lag spike est devenu beaucoup plus petit. Ce trade-off est acceptable car un chunk est en 2D et ne consomme pas beaucoup de mémoire, et on suppose que le joueur ne va pas explorer la map jusqu'à qu'il n'aie plus de mémoire (cela va lui prendre trop longtemps).
+
+Il ne nous reste qu'à faire du lazy loading/unloading. On a limité le nombre de chunks générés/enlevés par frame à LAZY_CHUNK_PROCESSING_PER_FRAME.
+LAZY_CHUNK_PROCESSING_PER_FRAME = 2 semble avoir quand même un petit lag spike qu'on peut voir, mais génére la map plus rapidement. LAZY_CHUNK_PROCESSING_PER_FRAME=1 génére la map plus lentement, mais le lag spike est pratiquement plus là. 
+On a donc fixé le problème du lag spike.
+

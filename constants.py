@@ -78,3 +78,6 @@ MAP_GENERATION_RADIUS: Final[int] = 1
 
 SIMULATION_DISTANCE_RADIUS: Final[int] = 1
 """Chunks within this radius of the player have their entities simulated."""
+
+LAZY_CHUNK_PROCESSING_PER_FRAME: Final[int] = 1
+"""Maximum number of chunks to process per frame"""

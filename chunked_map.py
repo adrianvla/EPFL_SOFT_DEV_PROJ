@@ -3,7 +3,7 @@ import random
 
 from cell_types import GridCell
 from chunk import Chunk
-from constants import CHUNK_SIZE, MAP_GENERATION_SEED, MAP_GENERATION_RADIUS, TILE_SIZE
+from constants import CHUNK_SIZE, MAP_GENERATION_SEED, MAP_GENERATION_RADIUS, TILE_SIZE, LAZY_CHUNK_PROCESSING_PER_FRAME
 from map import Map
 from switch_gate_system import SwitchGateSystem
 # from profiler_helper import profile
@@ -42,6 +42,10 @@ class ChunkedMapManager:
                     chunk = self._generate_chunk(chunk_x, chunk_y)
                     self._memory[(chunk_x, chunk_y)] = chunk
                     new_chunks.append((chunk_x, chunk_y))
+                    if len(new_chunks) >= LAZY_CHUNK_PROCESSING_PER_FRAME:
+                        break
+            if len(new_chunks) >= LAZY_CHUNK_PROCESSING_PER_FRAME:
+                break
 
         if new_chunks and self.on_map_update is not None:
             if self._current_map is None:
@@ -59,9 +63,9 @@ class ChunkedMapManager:
             return
         for chunk_x, chunk_y in chunks:
             self._memory.pop((chunk_x, chunk_y), None)
-        self._current_map = None
+        # self._current_map = None # we have commented this out since this results in a 3x speedup in chunk generation, so the lag spike is less
         if self.on_map_update is not None:
-            self._current_map = self.build_map()
+            # self._current_map = self.build_map()
             self.on_map_update(self._current_map, None, chunks)
 
     # @profile

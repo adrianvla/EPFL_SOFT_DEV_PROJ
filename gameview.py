@@ -17,7 +17,7 @@ from constants import (
     SIMULATION_DISTANCE_RADIUS,
     SLIME_BOUNDARY_SIZE,
     TILE_SIZE,
-    DRAW_NAVMESHES,
+    DRAW_NAVMESHES, LAZY_CHUNK_PROCESSING_PER_FRAME,
 )
 from crystal import Crystal
 from direction import Direction
@@ -433,7 +433,7 @@ class GameView(arcade.View):
             self.chunked_map_manager.update(self.player.pos)
             white_chunks = self._get_white_chunks()
             if white_chunks:
-                self.chunked_map_manager.remove_chunks(white_chunks)
+                self.chunked_map_manager.remove_chunks(white_chunks[:LAZY_CHUNK_PROCESSING_PER_FRAME])
 
     def _get_white_chunks(self) -> list[tuple[int, int]]:
         if self.chunked_map_manager is None:
