@@ -542,12 +542,17 @@ class GameView(arcade.View):
 
     def _reset_game(self) -> None:
         if self.chunked_map_manager is not None:
+            new_sgs = SwitchGateSystem(self.SGS.switch_configs, self.SGS.gate_configs)
+            if isinstance(self.chunked_map_manager, TiledChunkedMapManager):
+                self.chunked_map_manager._base_sgs = new_sgs
             self.chunked_map_manager.clear_memory()
             self.chunked_map_manager.on_map_update = None
             self.chunked_map_manager.update((0, 0))
-            new_map = self.chunked_map_manager.build_map()
+            new_map = self.chunked_map_manager._current_map
+            if new_map is None:
+                new_map = self.chunked_map_manager.build_map()
             self.window.show_view(
-                GameView(new_map, SwitchGateSystem([], []), chunked_map_manager=self.chunked_map_manager)
+                GameView(new_map, new_sgs, chunked_map_manager=self.chunked_map_manager)
             )
         else:
             self.window.show_view(

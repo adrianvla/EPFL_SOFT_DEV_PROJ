@@ -32,7 +32,7 @@ def test_spinner_kills_player(window: arcade.Window) -> None:
     view.player.sprite.center_x = spinner.center_x
     view.player.sprite.center_y = spinner.center_y
 
-    window.test(1)
+    view.on_update(1 / 60)
 
     # View should have been replaced (player died)
     assert window.current_view is not view

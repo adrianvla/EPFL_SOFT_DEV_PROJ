@@ -64,6 +64,19 @@ class ChunkedMapManager:
         for (cx, cy), chunk in self._memory.items():
             chunks[(cx, cy)] = chunk
 
+        if self._source_map is not None:
+            player_start_x = self._source_map.player_start_x
+            player_start_y = self._source_map.player_start_y
+            return Map.from_chunks(
+                chunks, player_start_x, player_start_y,
+                self._source_map.width, self._source_map.height
+            )
+
+        if hasattr(self, '_base_map'):
+            player_start_x = self._base_map.player_start_x
+            player_start_y = self._base_map.player_start_y
+            return Map.from_chunks(chunks, player_start_x, player_start_y)
+
         if (0, 0) in self._memory:
             player_start_x = self._chunk_size // 2
             player_start_y = self._chunk_size // 2
@@ -74,12 +87,6 @@ class ChunkedMapManager:
             max_cy = max(cy for cx, cy in self._memory)
             player_start_x = (min_cx + max_cx + 1) * self._chunk_size // 2
             player_start_y = (min_cy + max_cy + 1) * self._chunk_size // 2
-
-        if self._source_map is not None:
-            return Map.from_chunks(
-                chunks, player_start_x, player_start_y,
-                self._source_map.width, self._source_map.height
-            )
         return Map.from_chunks(chunks, player_start_x, player_start_y)
 
     def _generate_cell(
@@ -104,7 +111,7 @@ class ChunkedMapManager:
 
     def _generate_chunk(self, chunk_x: int, chunk_y: int) -> Chunk:
         grid = []
-        for local_y in range(self._chunk_size - 1, -1, -1):
+        for local_y in range(self._chunk_size):
             row = []
             for local_x in range(self._chunk_size):
                 cell = self._generate_cell(chunk_x, chunk_y, local_x, local_y)
@@ -160,6 +167,10 @@ class TiledChunkedMapManager(ChunkedMapManager):
         base_x = abs_x % self._base_map.width
         base_y = abs_y % self._base_map.height
         return self._base_map.get(base_x, base_y)
+
+    def clear_memory(self) -> None:
+        super().clear_memory()
+        self._materialized_tiles = {(0, 0)}
 
     def _generate_chunk(self, chunk_x: int, chunk_y: int) -> Chunk:
         chunk = super()._generate_chunk(chunk_x, chunk_y)
