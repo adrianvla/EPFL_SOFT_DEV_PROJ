@@ -14,6 +14,10 @@ from textures import (
     ANIMATION_PLAYER_RUN_LEFT,
     ANIMATION_PLAYER_RUN_RIGHT,
     ANIMATION_PLAYER_RUN_UP,
+    ANIMATION_PHANTOM_IDLE_LEFT,
+    ANIMATION_PHANTOM_IDLE_RIGHT,
+    ANIMATION_PHANTOM_RUN_LEFT,
+    ANIMATION_PHANTOM_RUN_RIGHT,
 )
 from utils import grid_to_pixels
 
@@ -31,6 +35,20 @@ RUN_ANIMATIONS: dict[Direction, arcade.TextureAnimation] = {
     Direction.EST: ANIMATION_PLAYER_RUN_RIGHT,
 }
 
+PHANTOM_IDLE_ANIMATIONS: dict[Direction, arcade.TextureAnimation] = {
+    Direction.SUD: ANIMATION_PHANTOM_IDLE_LEFT,
+    Direction.NORD: ANIMATION_PHANTOM_IDLE_LEFT, 
+    Direction.OUEST: ANIMATION_PHANTOM_IDLE_LEFT,
+    Direction.EST: ANIMATION_PHANTOM_IDLE_RIGHT,
+}
+
+PHANTOM_RUN_ANIMATIONS: dict[Direction, arcade.TextureAnimation] = {
+    Direction.SUD: ANIMATION_PHANTOM_RUN_LEFT,
+    Direction.NORD: ANIMATION_PHANTOM_RUN_LEFT,
+    Direction.OUEST: ANIMATION_PHANTOM_RUN_LEFT,
+    Direction.EST: ANIMATION_PHANTOM_RUN_RIGHT,
+}
+
 
 class Player:
     """The player character, wrapping an animated sprite with input handling."""
@@ -39,6 +57,8 @@ class Player:
     sprite_list: Final[arcade.SpriteList[arcade.TextureAnimationSprite]]
     pressed_directions: list[Direction]
     facing: Direction
+    ghost_mode: bool
+    ghost_mode_duration: float
 
     @property  # Quick way to get the player's position.
     def pos(self) -> tuple[float, float]:
@@ -55,9 +75,12 @@ class Player:
         self.sprite_list.append(self.sprite)
         self.pressed_directions = []
         self.facing = Direction.SUD
+        self.ghost_mode = False
+        self.ghost_mode_duration = 0.0
 
     def on_update(self, delta_time: float) -> None:
         self._update_facing()
+        self._update_ghost_mode(delta_time)
         self._update_animation()
         self.sprite.update_animation()
         # Rebuild a smaller hitbox every frame (Arcade resets it on texture/animation
@@ -80,9 +103,21 @@ class Player:
         elif Direction.EST in self.pressed_directions:
             self.facing = Direction.EST
 
+    def _update_ghost_mode(self, delta_time: float) -> None:
+        if self.ghost_mode:
+            self.ghost_mode_duration -= delta_time
+            if self.ghost_mode_duration <= 0.0:
+                self.ghost_mode = False
+                self.ghost_mode_duration = 0.0
+
     def _update_animation(self) -> None:
         is_moving = self.sprite.change_x != 0 or self.sprite.change_y != 0
-        anims = RUN_ANIMATIONS if is_moving else IDLE_ANIMATIONS
+        
+        if self.ghost_mode:
+            anims = PHANTOM_RUN_ANIMATIONS if is_moving else PHANTOM_IDLE_ANIMATIONS
+        else:
+            anims = RUN_ANIMATIONS if is_moving else IDLE_ANIMATIONS
+        
         target = anims[self.facing]
         if self.sprite.animation is not target:
             self.sprite.animation = target
@@ -96,6 +131,11 @@ class Player:
         if direction in self.pressed_directions:
             self.pressed_directions.remove(direction)
         self._update_movement()
+
+    def activate_ghost_mode(self, duration: float = 10.0) -> None:
+        """Activate ghost mode fot t <= duration"""
+        self.ghost_mode = True
+        self.ghost_mode_duration = duration
 
     def _update_movement(self) -> None:
         has_est = Direction.EST in self.pressed_directions

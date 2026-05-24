@@ -471,7 +471,12 @@ class GameView(arcade.View):
 
     def _update_entities(self, delta_time: float) -> None:
         sword_active = self.loadout.is_sword_active
-        if not sword_active:
+        if self.player.ghost_mode:
+            # In ghost mode: move freely without any collision detection
+            self.player.sprite.center_x += self.player.sprite.change_x
+            self.player.sprite.center_y += self.player.sprite.change_y
+        elif not sword_active:
+            # Normal mode
             self.physics_engine.update()
         self.player.on_update(delta_time)
 
@@ -518,6 +523,9 @@ class GameView(arcade.View):
         if crystal._crystal_color == CrystalColor.RED:
             # Slowdown effect: 50% speed for 10 seconds
             self.effects_manager.apply_slowdown_effect(duration=10.0, multiplier=0.3)
+        elif crystal._crystal_color == CrystalColor.BLACK:
+            # Ghost mode: player becomes a phantom for 10 seconds
+            self.player.activate_ghost_mode(duration=10.0)
 
     def _update_camera(self) -> None:
         cam_x, cam_y = self.camera.position
@@ -550,14 +558,16 @@ class GameView(arcade.View):
                 crystal.collect()
                 self._collect_crystal(crystal)
 
-        if any(arcade.check_for_collision(self.player.sprite, s) for s in self._simulated_enemies):
-            self._reset_game()
-            return True
+        # In ghost mode, player doesn't die from enemy or hole collisions
+        if not self.player.ghost_mode:
+            if any(arcade.check_for_collision(self.player.sprite, s) for s in self._simulated_enemies):
+                self._reset_game()
+                return True
 
-        px, py = self.player.pos
-        if (round(px), round(py)) in self.hole_danger_zone:
-            self._reset_game()
-            return True
+            px, py = self.player.pos
+            if (round(px), round(py)) in self.hole_danger_zone:
+                self._reset_game()
+                return True
 
         return False
 

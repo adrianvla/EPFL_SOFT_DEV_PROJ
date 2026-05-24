@@ -153,6 +153,26 @@ ANIMATION_SWORD_RIGHT: Final[arcade.TextureAnimation] = _load_animation_strip(
     tile_size=(48, 48),
 )
 
+# Ghost mode animations
+_PHANTOM_SPRITES = "assets/Top_Down_Adventure_Pack_v.1.0/Enemies_Sprites/Phantom_Sprites"
+
+ANIMATION_PHANTOM_IDLE_LEFT: Final[arcade.TextureAnimation] = _load_animation_strip(
+    f"{_PHANTOM_SPRITES}/phantom_idle_anim_left_strip_4.png",
+    4,
+)
+ANIMATION_PHANTOM_IDLE_RIGHT: Final[arcade.TextureAnimation] = _load_animation_strip(
+    f"{_PHANTOM_SPRITES}/phantom_idle_anim_right_strip_4.png",
+    4,
+)
+ANIMATION_PHANTOM_RUN_LEFT: Final[arcade.TextureAnimation] = _load_animation_strip(
+    f"{_PHANTOM_SPRITES}/phantom_run_anim_left_strip_6.png",
+    6,
+)
+ANIMATION_PHANTOM_RUN_RIGHT: Final[arcade.TextureAnimation] = _load_animation_strip(
+    f"{_PHANTOM_SPRITES}/phantom_run_anim_right_strip_6.png",
+    6,
+)
+
 TEXTURE_ICON_BOOMERANG: Final[arcade.Texture] = ANIMATION_BOOMERANG.keyframes[0].texture
 TEXTURE_ICON_SWORD: Final[arcade.Texture] = ANIMATION_SWORD_DOWN.keyframes[
     3
