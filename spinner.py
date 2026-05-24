@@ -23,6 +23,7 @@ class Spinner(Enemy):
     center_y: float
     change_x: float
     change_y: float
+    _base_speed: float
 
     @staticmethod
     def _compute_boundary(game_map: Map, x: int, y: int, horizontal: bool) -> RectangularBoundary:
@@ -75,9 +76,12 @@ class Spinner(Enemy):
         super().__init__(animation=ANIMATION_SPINNER, scale=scale)
         self.position = (grid_to_pixels(x), grid_to_pixels(y))
         self._horizontal = horizontal
+        self._base_speed = SPINNER_SPEED
         if horizontal:
             self.change_x = +SPINNER_SPEED
+            self.change_y = 0
         else:
+            self.change_x = 0
             self.change_y = +SPINNER_SPEED
         self.boundary = Spinner._compute_boundary(game_map, x, y, horizontal)
 
@@ -98,8 +102,11 @@ class Spinner(Enemy):
         self.update_animation(delta_time)
         self._update_hitbox()
 
-        next_x = float(self.center_x) + self.change_x
-        next_y = float(self.center_y) + self.change_y
+        adjusted_change_x = self.change_x * self.speed_multiplier
+        adjusted_change_y = self.change_y * self.speed_multiplier
+
+        next_x = float(self.center_x) + adjusted_change_x
+        next_y = float(self.center_y) + adjusted_change_y
 
         if not self.boundary.contains(next_x, next_y):
             next_x, next_y = self.boundary.clamp(

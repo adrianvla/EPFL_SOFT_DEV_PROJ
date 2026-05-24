@@ -54,13 +54,14 @@ class Bat(Enemy):
         self.update_animation(delta_time)
         self._update_hitbox()
 
-        next_x = float(self.center_x) + self.direction.dx * BAT_SPEED
-        next_y = float(self.center_y) + self.direction.dy * BAT_SPEED
+        adjusted_speed = BAT_SPEED * self.speed_multiplier
+        next_x = float(self.center_x) + self.direction.dx * adjusted_speed
+        next_y = float(self.center_y) + self.direction.dy * adjusted_speed
 
         if not self.boundary.contains(next_x, next_y):
             self.direction = self.direction.opposite
-            next_x = float(self.center_x) + self.direction.dx * BAT_SPEED
-            next_y = float(self.center_y) + self.direction.dy * BAT_SPEED
+            next_x = float(self.center_x) + self.direction.dx * adjusted_speed
+            next_y = float(self.center_y) + self.direction.dy * adjusted_speed
 
         if self._rng.random() < BAT_CHANGE_DIRECTION_PROBABILITY:
             self.direction += self._rng.gauss(mu=0.0, sigma=math.pi / 12.0)

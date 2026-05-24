@@ -206,12 +206,14 @@ class Slime(Enemy):
         remaining_x = self.destination[0] - self.center_x
         remaining_y = self.destination[1] - self.center_y
         distance = hypot(remaining_x, remaining_y)  # euclidean distance
+        
+        adjusted_speed = SLIME_SPEED * self.speed_multiplier
 
-        if distance <= SLIME_SPEED:
+        if distance <= adjusted_speed:
             self.center_x = self.destination[0]
             self.center_y = self.destination[1]
         else:
-            scale = SLIME_SPEED / distance
+            scale = adjusted_speed / distance
             self.center_x += remaining_x * scale
             self.center_y += remaining_y * scale  # go to the destination
 

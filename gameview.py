@@ -19,8 +19,9 @@ from constants import (
     TILE_SIZE,
     DRAW_NAVMESHES, LAZY_CHUNK_PROCESSING_PER_FRAME,
 )
-from crystal import Crystal, generate_random_crystal_color
+from crystal import Crystal, CrystalColor, generate_random_crystal_color
 from direction import Direction
+from effects import EffectsManager
 from enemy import Enemy
 from hole import Hole, compute_hole_danger_zone
 from map import GridCell, Map
@@ -75,6 +76,8 @@ class GameView(arcade.View):
     _simulated_enemies: set[Enemy]
     _sprites_by_chunk: dict[tuple[int, int], set[arcade.Sprite | Crystal | Hole | Enemy]]
     _deleted_chunks: set[tuple[int, int]] # for the minimap
+    
+    effects_manager: EffectsManager
 
     def __init__(
         self,
@@ -138,6 +141,9 @@ class GameView(arcade.View):
         self._simulated_enemies = set()
         self._sprites_by_chunk = {}
         self._deleted_chunks = set()
+        
+        # Initialize effects manager
+        self.effects_manager = EffectsManager()
 
         if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
             self.chunked_map_manager.on_map_update = self.on_map_update
@@ -477,6 +483,7 @@ class GameView(arcade.View):
 
         self._simulated_enemies = self._get_enemies_in_simulation_range()
         for enemy in self._simulated_enemies:
+            enemy.speed_multiplier = self.effects_manager.get_enemy_speed_multiplier()
             enemy.on_update(delta_time)
 
         px, py = self.player.pos
@@ -498,11 +505,19 @@ class GameView(arcade.View):
             self._simulated_enemies.discard(s)
         for c in collected:
             self._collect_crystal(c)
+        
+        # Update active effects
+        self.effects_manager.update(delta_time)
 
     def _collect_crystal(self, crystal: Crystal) -> None:
         self.crystals.remove(crystal)
         self.score += 1
         self.score_text.text = f"Score: {self.score}"
+        
+        # Apply crystal effects based on color
+        if crystal._crystal_color == CrystalColor.RED:
+            # Slowdown effect: 50% speed for 10 seconds
+            self.effects_manager.apply_slowdown_effect(duration=10.0, multiplier=0.3)
 
     def _update_camera(self) -> None:
         cam_x, cam_y = self.camera.position

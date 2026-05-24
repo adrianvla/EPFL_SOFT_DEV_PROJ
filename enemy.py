@@ -14,11 +14,13 @@ class Enemy(arcade.TextureAnimationSprite, ABC):
     """Abstract base class for all enemies."""
 
     boundary: Boundary
+    speed_multiplier: float
 
     def __init__(self, animation: arcade.TextureAnimation, scale: float) -> None:
         super().__init__(animation=animation, scale=scale)
         self._sprite_list: arcade.SpriteList = arcade.SpriteList()
         self._sprite_list.append(self)
+        self.speed_multiplier = 1.0
 
     @abstractmethod
     def on_update(self, delta_time: float) -> None:
