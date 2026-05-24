@@ -19,7 +19,7 @@ from constants import (
     TILE_SIZE,
     DRAW_NAVMESHES, LAZY_CHUNK_PROCESSING_PER_FRAME,
 )
-from crystal import Crystal
+from crystal import Crystal, generate_random_crystal_color
 from direction import Direction
 from enemy import Enemy
 from hole import Hole, compute_hole_danger_zone
@@ -176,7 +176,7 @@ class GameView(arcade.View):
                 self.obstacles.append(sprite)
                 chunk_sprites.add(sprite)
             elif cell == GridCell.CRYSTAL:
-                crystal = Crystal(x, y, SCALE)
+                crystal = Crystal(x, y, SCALE, generate_random_crystal_color())
                 self.crystals.append(crystal)
                 chunk_sprites.add(crystal)
             elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):
@@ -638,7 +638,7 @@ class GameView(arcade.View):
                         self.obstacles.append(sprite)
                         chunk_sprites.add(sprite)
                     elif cell == GridCell.CRYSTAL:
-                        crystal = Crystal(abs_x, abs_y, SCALE)
+                        crystal = Crystal(abs_x, abs_y, SCALE, generate_random_crystal_color())
                         self.crystals.append(crystal)
                         chunk_sprites.add(crystal)
                     elif cell in (GridCell.SPINNER_H, GridCell.SPINNER_V):

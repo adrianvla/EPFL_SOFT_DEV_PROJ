@@ -1,15 +1,37 @@
 import arcade
+from enum import Enum
+from typing import Final
+import random
 
 from textures import ANIMATION_CRYSTAL, SOUND_CRYSTAL_COLLECT
 from utils import grid_to_pixels
 
 
+class CrystalColor(Enum):
+    """Available crystal colors."""
+    BLUE = "blue"
+    RED = "red"
+    BLACK = "black"
+    YELLOW = "yellow"
+
+
+# Crystals : RGB
+CRYSTAL_COLORS: Final[dict[CrystalColor, tuple[int, int, int]]] = {
+    CrystalColor.BLUE: (40, 220, 240),   # Light blue
+    CrystalColor.RED: (255, 128, 0),     # Light red
+    CrystalColor.BLACK: (80, 80, 80),    # Dark gray/black
+    CrystalColor.YELLOW: (255, 255, 0),  # Light yellow
+}
+
+
 class Crystal(arcade.TextureAnimationSprite):
     """A collectible crystal item."""
 
-    def __init__(self, x: int, y: int, scale: float) -> None:
+    def __init__(self, x: int, y: int, scale: float, color: CrystalColor = CrystalColor.BLUE) -> None:
         super().__init__(animation=ANIMATION_CRYSTAL, scale=scale)
         self.position = (grid_to_pixels(x), grid_to_pixels(y))
+        self._crystal_color = color
+        self.color = CRYSTAL_COLORS[color]
 
         self._sprite_list: arcade.SpriteList = arcade.SpriteList()
         self._sprite_list.append(self)
@@ -33,3 +55,19 @@ class Crystal(arcade.TextureAnimationSprite):
     def draw(self) -> None:
         if not self.collected:
             self._sprite_list.draw()
+
+
+# Crystal : generation probabaility (per color)
+CRYSTAL_COLOR_PROBABILITIES: Final[dict[CrystalColor, float]] = {
+    CrystalColor.BLUE: 0.50,    # 50%
+    CrystalColor.RED: 0.25,     # 25%
+    CrystalColor.BLACK: 0.15,   # 15%
+    CrystalColor.YELLOW: 0.10,  # 10%
+}
+
+
+def generate_random_crystal_color() -> CrystalColor:
+    """Generate a random crystal color"""
+    colors = list(CRYSTAL_COLOR_PROBABILITIES.keys())
+    probabilities = list(CRYSTAL_COLOR_PROBABILITIES.values())
+    return random.choices(colors, weights=probabilities, k=1)[0]
