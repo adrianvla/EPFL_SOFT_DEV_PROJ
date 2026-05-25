@@ -1,5 +1,7 @@
 """Game effects system for managing temporary status effects."""
 
+import arcade
+
 
 class EffectsManager:
     """Manages temporary effects on ennemies due to crystals"""
@@ -27,3 +29,21 @@ class EffectsManager:
         """
         self._enemy_slowdown_duration = duration
         self._enemy_slowdown_multiplier = multiplier
+
+class CircleMarker:
+    """Draws a circle around the player"""
+    
+    def __init__(self, center_x: float, center_y: float, radius: float, duration: float) -> None:
+        self.center_x = center_x
+        self.center_y = center_y
+        self.radius = radius
+        self.duration = duration
+    
+    def update(self, delta_time: float) -> None:
+        self.duration -= delta_time
+    
+    def is_lazer_on(self) -> bool:
+        return self.duration > 0
+    
+    def draw(self) -> None:
+        arcade.draw_circle_outline(self.center_x, self.center_y, self.radius, arcade.color.YELLOW, 2)

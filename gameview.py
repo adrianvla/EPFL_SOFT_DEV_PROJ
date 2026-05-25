@@ -22,7 +22,7 @@ from constants import (
 )
 from crystal import Crystal, CrystalColor, generate_random_crystal_color
 from direction import Direction
-from effects import EffectsManager
+from effects import EffectsManager, CircleMarker
 from enemy import Enemy
 from hole import Hole, compute_hole_danger_zone
 from map import GridCell, Map
@@ -79,6 +79,7 @@ class GameView(arcade.View):
     _deleted_chunks: set[tuple[int, int]] # for the minimap
     
     effects_manager: EffectsManager
+    circle_marker: CircleMarker | None
 
     def __init__(
         self,
@@ -145,6 +146,7 @@ class GameView(arcade.View):
         
         # Initialize effects manager
         self.effects_manager = EffectsManager()
+        self.circle_marker = None
 
         if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
             self.chunked_map_manager.on_map_update = self.on_map_update
@@ -380,6 +382,10 @@ class GameView(arcade.View):
             if not self.loadout.is_sword_active:
                 self.player.draw()
             self.loadout.draw()
+            
+            # Draw circle marker
+            if self.circle_marker is not None:
+                self.circle_marker.draw()
 
             if DRAW_NAVMESHES:
                 for start, end in self.map.graph.edges:
@@ -514,6 +520,12 @@ class GameView(arcade.View):
         
         # Update active effects
         self.effects_manager.update(delta_time)
+        
+        # Update circle marker
+        if self.circle_marker is not None:
+            self.circle_marker.update(delta_time)
+            if not self.circle_marker.is_lazer_on():
+                self.circle_marker = None
 
     def _collect_crystal(self, crystal: Crystal) -> None:
         self.crystals.remove(crystal)
@@ -544,7 +556,10 @@ class GameView(arcade.View):
                 for chunk_sprites in self._sprites_by_chunk.values():
                     chunk_sprites.discard(enemy)
                 self._simulated_enemies.discard(enemy)
-    
+            
+            # Show circle indicator for 0.5 seconds
+            self.circle_marker = CircleMarker(cx, cy, YELLOW_CRYSTAL_KILL_RADIUS, 0.5)
+
     def _update_camera(self) -> None:
         cam_x, cam_y = self.camera.position
         vw = self.window.width
