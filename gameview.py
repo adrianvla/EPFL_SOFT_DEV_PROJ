@@ -544,7 +544,7 @@ class GameView(arcade.View):
                 for chunk_sprites in self._sprites_by_chunk.values():
                     chunk_sprites.discard(enemy)
                 self._simulated_enemies.discard(enemy)
-
+    
     def _update_camera(self) -> None:
         cam_x, cam_y = self.camera.position
         vw = self.window.width
