@@ -17,6 +17,7 @@ from constants import (
     SIMULATION_DISTANCE_RADIUS,
     SLIME_BOUNDARY_SIZE,
     TILE_SIZE,
+    YELLOW_CRYSTAL_KILL_RADIUS,
     DRAW_NAVMESHES, LAZY_CHUNK_PROCESSING_PER_FRAME,
 )
 from crystal import Crystal, CrystalColor, generate_random_crystal_color
@@ -526,6 +527,23 @@ class GameView(arcade.View):
         elif crystal._crystal_color == CrystalColor.BLACK:
             # Ghost mode: player becomes a phantom for 10 seconds
             self.player.activate_ghost_mode(duration=10.0)
+        elif crystal._crystal_color == CrystalColor.YELLOW:
+            # Kill enemies within radius
+            cx, cy = crystal.position
+            enemies_to_kill = []
+            for enemy in self.enemies:
+                ex, ey = enemy.position
+                distance = ((ex-cx)**2 + (ey-cy)**2)**0.5
+                if distance <= YELLOW_CRYSTAL_KILL_RADIUS:
+                    enemies_to_kill.append(enemy)
+            
+            # Bye bye ennemies (we kill them)
+            for enemy in enemies_to_kill:
+                self.enemies.remove(enemy)
+                self._unregister_enemy_chunks(enemy)
+                for chunk_sprites in self._sprites_by_chunk.values():
+                    chunk_sprites.discard(enemy)
+                self._simulated_enemies.discard(enemy)
 
     def _update_camera(self) -> None:
         cam_x, cam_y = self.camera.position

@@ -27,6 +27,9 @@ SPINNER_SPEED = 3
 HOLE_FALL_DISTANCE = 16
 """Maximum distance (in pixels) from a hole center at which the player falls."""
 
+YELLOW_CRYSTAL_KILL_RADIUS = 6 * TILE_SIZE
+"""Radius within which enemies are killed when the player collects a yellor cristal"""
+
 BOOMERANG_SPEED = 8
 """Speed of the boomerang, in pixels per frame."""
 
