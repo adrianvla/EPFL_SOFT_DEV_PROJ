@@ -1,5 +1,3 @@
-"""Crystal effect system - extensible framework for crystal special effects."""
-
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 import random
@@ -8,6 +6,8 @@ import arcade
 
 from crystal import CrystalColor
 from utils import grid_to_pixels
+
+from constants import SLOW_DOWN_TIME
 
 if TYPE_CHECKING:
     from gameview import GameView
@@ -40,7 +40,7 @@ class RedCrystalEffect(CrystalEffect):
         return self._enemy_slowdown_multiplier
     
     def activate(self, game_view: "GameView", crystal_x: float, crystal_y: float) -> None:
-        self._enemy_slowdown_duration = 10.0
+        self._enemy_slowdown_duration = SLOW_DOWN_TIME
         self._enemy_slowdown_multiplier = 0.25
 
 

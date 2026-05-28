@@ -20,6 +20,7 @@ from constants import (
     TILE_SIZE,
     YELLOW_CRYSTAL_KILL_RADIUS,
     DRAW_NAVMESHES, LAZY_CHUNK_PROCESSING_PER_FRAME,
+    SLOW_DOWN_TIME
 )
 
 from crystal import Crystal, CrystalColor, generate_random_crystal_color, CRYSTAL_COLORS
@@ -155,6 +156,7 @@ class GameView(arcade.View):
         # Initialize crystal accumulation
         self._crystal_counts = {color: 0 for color in CrystalColor}
         self._inventory: dict[CrystalColor, int] = {color: 0 for color in CrystalColor}
+        self._red_slow_timer: float = 0.0
 
         if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
             self.chunked_map_manager.on_map_update = self.on_map_update
@@ -508,7 +510,18 @@ class GameView(arcade.View):
                 anchor_x="left",
             )
 
-            y -= LINE_HEIGHT
+            if color == CrystalColor.RED and count % CRYSTAL_EFFECT_THRESHOLD == 0 and count > 0 and self._red_slow_timer > 0:
+                arcade.draw_text(
+                    "Slow",
+                    cx + DIAMOND_SIZE + 4 + 23,
+                    cy - FONT_SIZE // 2,
+                    arcade.color.ORANGE,
+                    font_size=FONT_SIZE - 5,
+                    bold=True,
+                    anchor_x="left",
+                )
+
+            y -= LINE_HEIGHT 
 
     # @profile
     def on_update(self, delta_time: float) -> None:
@@ -598,6 +611,9 @@ class GameView(arcade.View):
         self._red_effect.update(delta_time)
         self._yellow_effect.update(delta_time)
 
+        if self._red_slow_timer > 0:
+            self._red_slow_timer -= delta_time
+
     def _collect_crystal(self, crystal: Crystal) -> None:
         self.crystals.remove(crystal)
         self.score += 1
@@ -609,9 +625,9 @@ class GameView(arcade.View):
         self._inventory[color] += 1
         
         if self._crystal_counts[color] >= CRYSTAL_EFFECT_THRESHOLD:
-            # Trigger the effect
             CRYSTAL_EFFECTS[color].activate(self, crystal.position[0], crystal.position[1])
-            # Reset counter
+            if color == CrystalColor.RED:
+                self._red_slow_timer = SLOW_DOWN_TIME
             self._crystal_counts[color] = 0
 
     def _update_camera(self) -> None:

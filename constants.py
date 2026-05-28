@@ -84,3 +84,6 @@ SIMULATION_DISTANCE_RADIUS: Final[int] = 1
 
 LAZY_CHUNK_PROCESSING_PER_FRAME: Final[int] = 1
 """Maximum number of chunks to process per frame"""
+
+SLOW_DOWN_TIME: Final[int] = 10
+"""Time that ennemies slow down when the player collects orange cristals"""
