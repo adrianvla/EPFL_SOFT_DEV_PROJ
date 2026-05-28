@@ -50,18 +50,19 @@ class Bat(Enemy):
     ) -> None:
         self.boundary.recenter(self.center_x, self.center_y)
 
+    def _calculate_next(self) -> tuple[float, float]:
+        adjusted_speed = BAT_SPEED * self.speed_multiplier
+        return float(self.center_x) + self.direction.dx * adjusted_speed, float(self.center_y) + self.direction.dy * adjusted_speed
+
     def on_update(self, delta_time: float) -> None:
         self.update_animation(delta_time)
         self._update_hitbox()
 
-        adjusted_speed = BAT_SPEED * self.speed_multiplier
-        next_x = float(self.center_x) + self.direction.dx * adjusted_speed
-        next_y = float(self.center_y) + self.direction.dy * adjusted_speed
+        next_x, next_y = self._calculate_next()
 
         if not self.boundary.contains(next_x, next_y):
             self.direction = self.direction.opposite
-            next_x = float(self.center_x) + self.direction.dx * adjusted_speed
-            next_y = float(self.center_y) + self.direction.dy * adjusted_speed
+            next_x, next_y = self._calculate_next()
 
         if self._rng.random() < BAT_CHANGE_DIRECTION_PROBABILITY:
             self.direction += self._rng.gauss(mu=0.0, sigma=math.pi / 12.0)

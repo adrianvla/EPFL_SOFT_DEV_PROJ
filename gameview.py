@@ -85,6 +85,9 @@ class GameView(arcade.View):
     _red_effect: Any  # RedCrystalEffect instance
     _yellow_effect: Any  # YellowCrystalEffect instance
     _crystal_counts: dict[CrystalColor, int]  # Track accumulated crystals by color
+    _inventory_texts: dict[CrystalColor, arcade.Text]
+    _slow_text: arcade.Text
+    _slow_popup_text: arcade.Text
 
     def __init__(
         self,
@@ -157,6 +160,36 @@ class GameView(arcade.View):
         self._crystal_counts = {color: 0 for color in CrystalColor}
         self._inventory: dict[CrystalColor, int] = {color: 0 for color in CrystalColor}
         self._red_slow_timer: float = 0.0
+        self._inventory_texts = {
+            color: arcade.Text(
+                "",
+                0,
+                0,
+                arcade.color.WHITE,
+                font_size=12,
+                bold=True,
+                anchor_x="left",
+            )
+            for color in CrystalColor
+        }
+        self._slow_text = arcade.Text(
+            "",
+            0,
+            0,
+            arcade.color.ORANGE,
+            font_size=7,
+            bold=True,
+            anchor_x="left",
+        )
+        self._slow_popup_text = arcade.Text(
+            "",
+            0,
+            0,
+            arcade.color.ORANGE,
+            font_size=9,
+            bold=True,
+            anchor_x="right",
+        )
 
         if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
             self.chunked_map_manager.on_map_update = self.on_map_update
@@ -500,27 +533,19 @@ class GameView(arcade.View):
                 else arcade.color.WHITE
             )
 
-            arcade.draw_text(
-                f": {count}",
-                cx + DIAMOND_SIZE + 4,
-                cy - FONT_SIZE // 2,
-                text_color,
-                font_size=FONT_SIZE,
-                bold=True,
-                anchor_x="left",
-            )
+            inv_text = self._inventory_texts[color]
+            inv_text.text = f": {count}"
+            inv_text.x = cx + DIAMOND_SIZE + 4
+            inv_text.y = cy - FONT_SIZE // 2
+            inv_text.color = text_color
+            inv_text.draw()
 
             if color == CrystalColor.RED and self._red_slow_timer > 0:
-                arcade.draw_text(
-                    f"Slow ({int(self._red_slow_timer)}s)",
-                    cx + DIAMOND_SIZE + 4 + 23,
-                    cy - FONT_SIZE // 2,
-                    arcade.color.ORANGE,
-                    font_size=FONT_SIZE - 5,
-                    bold=True,
-                    anchor_x="left",
-                )
-            
+                self._slow_text.text = f"Slow ({int(self._red_slow_timer)}s)"
+                self._slow_text.x = cx + DIAMOND_SIZE + 4 + 23
+                self._slow_text.y = cy - FONT_SIZE // 2
+                self._slow_text.draw()
+
             if color == CrystalColor.RED and self._red_slow_timer > 0:
                 slow_text = f"Slow ({int(self._red_slow_timer)}s)"
                 text_x = cx - DIAMOND_SIZE - 22
@@ -532,15 +557,10 @@ class GameView(arcade.View):
                     (0, 0, 0, 60),
                 )
 
-                arcade.draw_text(
-                    slow_text,
-                    text_x,
-                    text_y,
-                    arcade.color.ORANGE,
-                    font_size=FONT_SIZE - 3,
-                    bold=True,
-                    anchor_x="right",
-                )
+                self._slow_popup_text.text = slow_text
+                self._slow_popup_text.x = text_x
+                self._slow_popup_text.y = text_y
+                self._slow_popup_text.draw()
 
             y -= LINE_HEIGHT 
 
@@ -650,6 +670,7 @@ class GameView(arcade.View):
             if color == CrystalColor.RED:
                 self._red_slow_timer = SLOW_DOWN_TIME
             self._crystal_counts[color] = 0
+            self._inventory[color] -= CRYSTAL_EFFECT_THRESHOLD
 
     def _update_camera(self) -> None:
         cam_x, cam_y = self.camera.position

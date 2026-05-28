@@ -20,7 +20,7 @@ CRYSTAL_COLORS: Final[dict[CrystalColor, tuple[int, int, int]]] = {
     CrystalColor.BLUE: (40, 220, 240),   # Light blue
     CrystalColor.RED: (255, 128, 0),     # Light red
     CrystalColor.BLACK: (80, 80, 80),    # Dark gray/black
-    CrystalColor.YELLOW: (255, 255, 0),  # Light yellow
+    CrystalColor.YELLOW: (152, 204, 0),  # Light yellow-green-ish
 }
 
 
