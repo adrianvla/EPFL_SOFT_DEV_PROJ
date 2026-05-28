@@ -521,10 +521,10 @@ class GameView(arcade.View):
                     anchor_x="left",
                 )
             
-            if color == CrystalColor.BLUE and self._red_slow_timer > 0:
+            if color == CrystalColor.RED and self._red_slow_timer > 0:
                 slow_text = f"Slow ({int(self._red_slow_timer)}s)"
                 text_x = cx - DIAMOND_SIZE - 22
-                text_y = cy - (FONT_SIZE - 3) // 2 + 8
+                text_y = cy - (FONT_SIZE - 3) // 2 + 30
                 text_w = len(slow_text) * (FONT_SIZE - 3) * 0.55
 
                 arcade.draw_rect_filled(
