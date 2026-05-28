@@ -448,12 +448,26 @@ class GameView(arcade.View):
         DIAMOND_SIZE = 8
         FONT_SIZE = 12
 
+
         display_order = [
             CrystalColor.BLUE,
             CrystalColor.RED,
             CrystalColor.BLACK,
             CrystalColor.YELLOW,
         ]
+
+        # Background
+        PADDING_X = 1
+        PADDING_Y = 1
+        block_w = 80 + PADDING_X * 2
+        block_h = LINE_HEIGHT * len(display_order) + PADDING_Y * 2 + 7
+        background_left = self.window.width - MARGIN - block_w
+        background_bottom = self.window.height - MARGIN - block_h + 5
+
+        arcade.draw_rect_filled(
+            arcade.LBWH(background_left, background_bottom, block_w, block_h),
+            (0, 0, 0, 60),  # 60/255 ≈ très transparent
+        )
 
         x = self.window.width - MARGIN
         y = self.window.height - MARGIN
