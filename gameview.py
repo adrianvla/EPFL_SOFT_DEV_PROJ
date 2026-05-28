@@ -478,11 +478,17 @@ class GameView(arcade.View):
                 (cx - DIAMOND_SIZE, cy),
             ], arcade.color.WHITE, 1)
 
+            text_color = (
+                arcade.color.RED
+                if count > 0 and count % CRYSTAL_EFFECT_THRESHOLD == 0
+                else arcade.color.WHITE
+            )
+
             arcade.draw_text(
                 f": {count}",
                 cx + DIAMOND_SIZE + 4,
                 cy - FONT_SIZE // 2,
-                arcade.color.WHITE,
+                text_color,
                 font_size=FONT_SIZE,
                 bold=True,
                 anchor_x="left",
