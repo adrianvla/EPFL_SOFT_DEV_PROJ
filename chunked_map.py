@@ -15,6 +15,7 @@ class ChunkedMapManager:
     _chunk_size: Final[int] = CHUNK_SIZE
     _auto_expand: bool
     _source_map: Map | None
+    _base_map: Map | None
     on_map_update: Callable[[Map, list[tuple[int, int]] | None, list[tuple[int, int]] | None], None] | None = None
 
     def __init__(self, auto_expand: bool = True) -> None:
@@ -22,6 +23,7 @@ class ChunkedMapManager:
         self._current_map = None
         self._auto_expand = auto_expand
         self._source_map = None
+        self._base_map = None
 
     # @profile
     def update(self, player_position: tuple[float, float]) -> None:
@@ -65,7 +67,8 @@ class ChunkedMapManager:
             self._memory.pop((chunk_x, chunk_y), None)
         # self._current_map = None # we have commented this out since this results in a 3x speedup in chunk generation, so the lag spike is less
         if self.on_map_update is not None:
-            # self._current_map = self.build_map()
+            if self._current_map is None:
+                self._current_map = self.build_map()
             self.on_map_update(self._current_map, None, chunks)
 
     # @profile
@@ -86,7 +89,7 @@ class ChunkedMapManager:
                 self._source_map.width, self._source_map.height
             )
 
-        if hasattr(self, '_base_map'):
+        if self._base_map is not None:
             player_start_x = self._base_map.player_start_x
             player_start_y = self._base_map.player_start_y
             return Map.from_chunks(chunks, player_start_x, player_start_y)
@@ -176,6 +179,7 @@ class TiledChunkedMapManager(ChunkedMapManager):
     def _generate_cell(
         self, chunk_x: int, chunk_y: int, local_x: int, local_y: int
     ) -> GridCell:
+        assert self._base_map is not None
         abs_x = chunk_x * self._chunk_size + local_x
         abs_y = chunk_y * self._chunk_size + local_y
         base_x = abs_x % self._base_map.width
@@ -192,6 +196,7 @@ class TiledChunkedMapManager(ChunkedMapManager):
         return chunk
 
     def _materialize_tile_copies_for_chunk(self, chunk_x: int, chunk_y: int) -> None:
+        assert self._base_map is not None
         abs_x_start = chunk_x * self._chunk_size
         abs_x_end = abs_x_start + self._chunk_size - 1
         abs_y_start = chunk_y * self._chunk_size
