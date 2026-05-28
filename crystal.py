@@ -59,10 +59,10 @@ class Crystal(arcade.TextureAnimationSprite):
 
 # Crystal : generation probabaility (per color)
 CRYSTAL_COLOR_PROBABILITIES: Final[dict[CrystalColor, float]] = {
-    CrystalColor.BLUE: 0.50,    # 50%
+    CrystalColor.BLUE: 0.40,    # 40%
     CrystalColor.RED: 0.25,     # 25%
     CrystalColor.BLACK: 0.15,   # 15%
-    CrystalColor.YELLOW: 0.10,  # 10%
+    CrystalColor.YELLOW: 0.20,  # 20%
 }
 
 

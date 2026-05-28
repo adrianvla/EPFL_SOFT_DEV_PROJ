@@ -1,5 +1,6 @@
 import math
 from typing import Final
+import random
 
 import arcade
 
@@ -535,7 +536,7 @@ class GameView(arcade.View):
         # Apply crystal effects based on color
         if crystal._crystal_color == CrystalColor.RED:
             # Slowdown effect: 50% speed for 10 seconds
-            self.effects_manager.apply_slowdown_effect(duration=10.0, multiplier=0.3)
+            self.effects_manager.apply_slowdown_effect(duration=10.0, multiplier=0.25)
         elif crystal._crystal_color == CrystalColor.BLACK:
             # Ghost mode: player becomes a phantom for 10 seconds
             self.player.activate_ghost_mode(duration=10.0)
@@ -559,6 +560,21 @@ class GameView(arcade.View):
             
             # Show circle indicator for 0.5 seconds
             self.circle_marker = CircleMarker(cx, cy, YELLOW_CRYSTAL_KILL_RADIUS, 0.5)
+        elif crystal._crystal_color == CrystalColor.BLUE:
+            # Teleport to random grass location
+            self._teleport_to_random_grass()
+
+    def _teleport_to_random_grass(self) -> None:
+        """Teleports the player to a random grass cell"""
+        grass_cells = []
+        for x, y, cell in self.map.items():
+            if cell == GridCell.GRASS:
+                grass_cells.append((x, y))
+        
+        if grass_cells: # If there isn't any other gradcell, we won't do anything
+            x, y = random.choice(grass_cells)
+            self.player.sprite.center_x = grid_to_pixels(x)
+            self.player.sprite.center_y = grid_to_pixels(y)
 
     def _update_camera(self) -> None:
         cam_x, cam_y = self.camera.position
