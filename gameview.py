@@ -510,7 +510,7 @@ class GameView(arcade.View):
                 anchor_x="left",
             )
 
-            if color == CrystalColor.RED and count % CRYSTAL_EFFECT_THRESHOLD == 0 and count > 0 and self._red_slow_timer > 0:
+            if color == CrystalColor.RED and self._red_slow_timer > 0:
                 arcade.draw_text(
                     "Slow",
                     cx + DIAMOND_SIZE + 4 + 23,
