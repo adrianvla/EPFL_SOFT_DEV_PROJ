@@ -22,8 +22,8 @@ from constants import (
     DRAW_NAVMESHES, LAZY_CHUNK_PROCESSING_PER_FRAME,
 )
 from crystal import Crystal, CrystalColor, generate_random_crystal_color
+from crystal_effects import CRYSTAL_EFFECTS
 from direction import Direction
-from effects import EffectsManager, CircleMarker
 from enemy import Enemy
 from hole import Hole, compute_hole_danger_zone
 from map import GridCell, Map
@@ -46,6 +46,7 @@ KEY_TO_DIRECTION: dict[int, Direction] = {
 
 HUD_ICON_MARGIN = 10
 HUD_ICON_SCALE = SCALE * 2
+CRYSTAL_EFFECT_THRESHOLD = 3  # Number of crystals needed to trigger effect
 
 
 class GameView(arcade.View):
@@ -79,8 +80,9 @@ class GameView(arcade.View):
     _sprites_by_chunk: dict[tuple[int, int], set[arcade.Sprite | Crystal | Hole | Enemy]]
     _deleted_chunks: set[tuple[int, int]] # for the minimap
     
-    effects_manager: EffectsManager
-    circle_marker: CircleMarker | None
+    _red_effect: any  # RedCrystalEffect instance
+    _yellow_effect: any  # YellowCrystalEffect instance
+    _crystal_counts: dict[CrystalColor, int]  # Track accumulated crystals by color
 
     def __init__(
         self,
@@ -145,9 +147,12 @@ class GameView(arcade.View):
         self._sprites_by_chunk = {}
         self._deleted_chunks = set()
         
-        # Initialize effects manager
-        self.effects_manager = EffectsManager()
-        self.circle_marker = None
+        # Get effect instances
+        self._red_effect = CRYSTAL_EFFECTS[CrystalColor.RED]
+        self._yellow_effect = CRYSTAL_EFFECTS[CrystalColor.YELLOW]
+        
+        # Initialize crystal accumulation
+        self._crystal_counts = {color: 0 for color in CrystalColor}
 
         if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
             self.chunked_map_manager.on_map_update = self.on_map_update
@@ -385,8 +390,7 @@ class GameView(arcade.View):
             self.loadout.draw()
             
             # Draw circle marker
-            if self.circle_marker is not None:
-                self.circle_marker.draw()
+            self._yellow_effect.draw()
 
             if DRAW_NAVMESHES:
                 for start, end in self.map.graph.edges:
@@ -496,7 +500,7 @@ class GameView(arcade.View):
 
         self._simulated_enemies = self._get_enemies_in_simulation_range()
         for enemy in self._simulated_enemies:
-            enemy.speed_multiplier = self.effects_manager.get_enemy_speed_multiplier()
+            enemy.speed_multiplier = self._red_effect.get_enemy_speed_multiplier()
             enemy.on_update(delta_time)
 
         px, py = self.player.pos
@@ -520,61 +524,23 @@ class GameView(arcade.View):
             self._collect_crystal(c)
         
         # Update active effects
-        self.effects_manager.update(delta_time)
-        
-        # Update circle marker
-        if self.circle_marker is not None:
-            self.circle_marker.update(delta_time)
-            if not self.circle_marker.is_lazer_on():
-                self.circle_marker = None
+        self._red_effect.update(delta_time)
+        self._yellow_effect.update(delta_time)
 
     def _collect_crystal(self, crystal: Crystal) -> None:
         self.crystals.remove(crystal)
         self.score += 1
         self.score_text.text = f"Score: {self.score}"
         
-        # Apply crystal effects based on color
-        if crystal._crystal_color == CrystalColor.RED:
-            # Slowdown effect: 50% speed for 10 seconds
-            self.effects_manager.apply_slowdown_effect(duration=10.0, multiplier=0.25)
-        elif crystal._crystal_color == CrystalColor.BLACK:
-            # Ghost mode: player becomes a phantom for 10 seconds
-            self.player.activate_ghost_mode(duration=10.0)
-        elif crystal._crystal_color == CrystalColor.YELLOW:
-            # Kill enemies within radius
-            cx, cy = crystal.position
-            enemies_to_kill = []
-            for enemy in self.enemies:
-                ex, ey = enemy.position
-                distance = ((ex-cx)**2 + (ey-cy)**2)**0.5
-                if distance <= YELLOW_CRYSTAL_KILL_RADIUS:
-                    enemies_to_kill.append(enemy)
-            
-            # Bye bye ennemies (we kill them)
-            for enemy in enemies_to_kill:
-                self.enemies.remove(enemy)
-                self._unregister_enemy_chunks(enemy)
-                for chunk_sprites in self._sprites_by_chunk.values():
-                    chunk_sprites.discard(enemy)
-                self._simulated_enemies.discard(enemy)
-            
-            # Show circle indicator for 0.5 seconds
-            self.circle_marker = CircleMarker(cx, cy, YELLOW_CRYSTAL_KILL_RADIUS, 0.5)
-        elif crystal._crystal_color == CrystalColor.BLUE:
-            # Teleport to random grass location
-            self._teleport_to_random_grass()
-
-    def _teleport_to_random_grass(self) -> None:
-        """Teleports the player to a random grass cell"""
-        grass_cells = []
-        for x, y, cell in self.map.items():
-            if cell == GridCell.GRASS:
-                grass_cells.append((x, y))
+        # Accumulate crystal and check if effect should trigger
+        color = crystal._crystal_color
+        self._crystal_counts[color] += 1
         
-        if grass_cells: # If there isn't any other gradcell, we won't do anything
-            x, y = random.choice(grass_cells)
-            self.player.sprite.center_x = grid_to_pixels(x)
-            self.player.sprite.center_y = grid_to_pixels(y)
+        if self._crystal_counts[color] >= CRYSTAL_EFFECT_THRESHOLD:
+            # Trigger the effect
+            CRYSTAL_EFFECTS[color].activate(self, crystal.position[0], crystal.position[1])
+            # Reset counter
+            self._crystal_counts[color] = 0
 
     def _update_camera(self) -> None:
         cam_x, cam_y = self.camera.position
