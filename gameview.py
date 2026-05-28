@@ -21,7 +21,8 @@ from constants import (
     YELLOW_CRYSTAL_KILL_RADIUS,
     DRAW_NAVMESHES, LAZY_CHUNK_PROCESSING_PER_FRAME,
 )
-from crystal import Crystal, CrystalColor, generate_random_crystal_color
+
+from crystal import Crystal, CrystalColor, generate_random_crystal_color, CRYSTAL_COLORS
 from crystal_effects import CRYSTAL_EFFECTS
 from direction import Direction
 from enemy import Enemy
@@ -33,7 +34,7 @@ from slime import Slime
 from spinner import Spinner
 from switch_gate_system import SwitchGateSystem
 from sword import Sword
-from textures import TEXTURE_BUSH, TEXTURE_GRASS
+from textures import TEXTURE_BUSH, TEXTURE_GRASS, ANIMATION_CRYSTAL
 from utils import grid_to_pixels
 from weapons import Loadout
 
@@ -153,6 +154,7 @@ class GameView(arcade.View):
         
         # Initialize crystal accumulation
         self._crystal_counts = {color: 0 for color in CrystalColor}
+        self._inventory: dict[CrystalColor, int] = {color: 0 for color in CrystalColor}
 
         if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
             self.chunked_map_manager.on_map_update = self.on_map_update
@@ -419,6 +421,7 @@ class GameView(arcade.View):
 
         self._draw_hud()
         self._draw_minimap()
+        self._draw_crystal_inventory()
 
     def _draw_hud(self) -> None:
         box_size = 16 * HUD_ICON_SCALE
@@ -438,6 +441,54 @@ class GameView(arcade.View):
         )
 
         self.score_text.draw()
+    
+    def _draw_crystal_inventory(self) -> None:
+        MARGIN = 10
+        LINE_HEIGHT = 22
+        DIAMOND_SIZE = 8
+        FONT_SIZE = 12
+
+        display_order = [
+            CrystalColor.BLUE,
+            CrystalColor.RED,
+            CrystalColor.BLACK,
+            CrystalColor.YELLOW,
+        ]
+
+        x = self.window.width - MARGIN
+        y = self.window.height - MARGIN
+
+        for color in display_order:
+            count = self._inventory[color]
+            rgb = CRYSTAL_COLORS[color]
+
+            # Diamond icon (rotated square)
+            cx = x - 60  # left of the text
+            cy = y - LINE_HEIGHT / 2
+            arcade.draw_polygon_filled([
+                (cx, cy + DIAMOND_SIZE),
+                (cx + DIAMOND_SIZE, cy),
+                (cx, cy - DIAMOND_SIZE),
+                (cx - DIAMOND_SIZE, cy),
+            ], rgb)
+            arcade.draw_polygon_outline([
+                (cx, cy + DIAMOND_SIZE),
+                (cx + DIAMOND_SIZE, cy),
+                (cx, cy - DIAMOND_SIZE),
+                (cx - DIAMOND_SIZE, cy),
+            ], arcade.color.WHITE, 1)
+
+            arcade.draw_text(
+                f": {count}",
+                cx + DIAMOND_SIZE + 4,
+                cy - FONT_SIZE // 2,
+                arcade.color.WHITE,
+                font_size=FONT_SIZE,
+                bold=True,
+                anchor_x="left",
+            )
+
+            y -= LINE_HEIGHT
 
     # @profile
     def on_update(self, delta_time: float) -> None:
@@ -535,6 +586,7 @@ class GameView(arcade.View):
         # Accumulate crystal and check if effect should trigger
         color = crystal._crystal_color
         self._crystal_counts[color] += 1
+        self._inventory[color] += 1
         
         if self._crystal_counts[color] >= CRYSTAL_EFFECT_THRESHOLD:
             # Trigger the effect

@@ -110,6 +110,7 @@ class BlueCrystalEffect(CrystalEffect):
             game_view.player.sprite.center_y = grid_to_pixels(y)
 
 
+# Map colors to their effects
 CRYSTAL_EFFECTS = {
     CrystalColor.RED: RedCrystalEffect(),
     CrystalColor.BLACK: BlackCrystalEffect(),
