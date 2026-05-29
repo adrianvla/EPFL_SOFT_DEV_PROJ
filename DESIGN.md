@@ -151,7 +151,7 @@ How do crystal effects work?
 ---
 `CrystalEffect` is an ABC with four implementations — one per `CrystalColor` (yellow, red, green, blue). When a crystal is collected, the corresponding effect activates.
 - **Yellow**: slows all enemies to 25% speed for 10 seconds.
-- **Red**: ghost mode — player is invincible for 10 seconds.
+- **Red**: ghost mode — player is invincible for 10 seconds, and can go through objects. But enemies can still see the player.
 - **Green**: kills all enemies within `GREEN_CRYSTAL_KILL_RADIUS` of the crystal. Draws a green circle outline for 0.5s.
 - **Blue**: teleports the player to a random `GRASS` tile anywhere on the map.
 

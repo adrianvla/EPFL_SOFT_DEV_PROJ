@@ -18,6 +18,7 @@ class ChunkedMapManager:
     _auto_expand: bool
     _source_map: Map | None
     _base_map: Map | None
+    _explored_chunks: set[Vec2i]
     on_map_update: Callable[[list[Vec2i] | None, list[Vec2i] | None], None] | None = None
 
     def __init__(self, auto_expand: bool = True) -> None:
@@ -26,6 +27,7 @@ class ChunkedMapManager:
         self._auto_expand = auto_expand
         self._source_map = None
         self._base_map = None
+        self._explored_chunks = set()
 
     # @profile
     def update(self, player_position: tuple[float, float]) -> None:
@@ -134,6 +136,7 @@ class ChunkedMapManager:
                 chunk_coord = Vec2i(player_chunk_x + dx, player_chunk_y + dy)
                 if chunk_coord not in self._memory:
                     self._memory[chunk_coord] = self._generate_chunk(chunk_coord.x, chunk_coord.y)
+                    self._explored_chunks.add(chunk_coord)
                     new_chunks.append(chunk_coord)
                     if max_chunks is not None and len(new_chunks) >= max_chunks:
                         break
@@ -147,6 +150,7 @@ class ChunkedMapManager:
     def clear_memory(self) -> None:
         self._memory.clear()
         self._current_map = None
+        self._explored_chunks.clear()
 
     def force_update(self, player_position: tuple[float, float]) -> list[Vec2i]:
         """Immediately generate all chunks within MAP_GENERATION_RADIUS."""
@@ -173,7 +177,7 @@ class ChunkedMapManager:
 
     @property
     def explored_chunks(self) -> set[Vec2i]:
-        return set(self._memory.keys())
+        return self._explored_chunks
 
     @classmethod
     def from_map(cls, game_map: Map) -> "ChunkedMapManager":

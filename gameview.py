@@ -84,7 +84,6 @@ class GameView(arcade.View):
     _minimap_pos_text: arcade.Text
 
     _sprites_by_chunk: dict[Vec2i, set[arcade.Sprite | Crystal | Hole | Enemy]]
-    _deleted_chunks: set[Vec2i] # for the minimap
     
     _effects: dict[CrystalColor, CrystalEffect]
     _inventory_texts: dict[CrystalColor, arcade.Text]
@@ -149,7 +148,6 @@ class GameView(arcade.View):
         self.enemies = []
 
         self._sprites_by_chunk = {}
-        self._deleted_chunks = set()
         
         # Get effect instances
         self._effects = create_crystal_effects()
@@ -371,7 +369,7 @@ class GameView(arcade.View):
         player_cx, player_cy = world_to_chunk_coord(px, py)
 
         chunks = self.chunked_map_manager.loaded_chunks
-        all_chunks = set(chunks) | self._deleted_chunks
+        all_chunks = self.chunked_map_manager.explored_chunks
         if not all_chunks:
             return
 
@@ -402,7 +400,8 @@ class GameView(arcade.View):
 
         simulated_enemy_chunks = self._get_simulated_enemy_chunks()
 
-        for chunk_coord in self._deleted_chunks:
+        unloaded_chunks = self.chunked_map_manager.explored_chunks - set(chunks)
+        for chunk_coord in unloaded_chunks:
             left, bottom = self._get_minimap_rect_coords(chunk_coord, min_cx, min_cy, grid_origin_x, grid_origin_y)
             self._draw_minimap_rect(left, bottom, arcade.color.GRAY)
 
@@ -567,25 +566,10 @@ class GameView(arcade.View):
             inv_text.color = text_color
             inv_text.draw()
             if color == CrystalColor.YELLOW and self._effects[CrystalColor.YELLOW].timer > 0:
-                slow_text = f"Slow ({int(self._effects[CrystalColor.YELLOW].timer)}s)"
-                self._slow_text.text = slow_text
+                self._slow_text.text = f"Slow ({int(self._effects[CrystalColor.YELLOW].timer)}s)"
                 self._slow_text.x = cx + DIAMOND_SIZE + 4 + 23
                 self._slow_text.y = cy - FONT_SIZE // 2
                 self._slow_text.draw()
-
-                text_x = cx + DIAMOND_SIZE + 4 + 60
-                text_y = cy - (FONT_SIZE - 3) // 2 + 30
-                text_w = len(slow_text) * (FONT_SIZE - 3) * 0.55
-
-                arcade.draw_rect_filled(
-                    arcade.LBWH(text_x - text_w - 4, text_y - 2, text_w + 8, (FONT_SIZE - 3) + 6),
-                    (0, 0, 0, 60),
-                )
-
-                self._slow_popup_text.text = slow_text
-                self._slow_popup_text.x = text_x
-                self._slow_popup_text.y = text_y
-                self._slow_popup_text.draw()
             if color == CrystalColor.RED and self.player.ghost_mode:
                 self._ghost_text.text = f"Ghost ({int(self.player.ghost_mode_duration)}s)"
                 self._ghost_text.x = cx + DIAMOND_SIZE + 4 + 23
@@ -759,7 +743,6 @@ class GameView(arcade.View):
 
     def on_map_update(self, new_chunks: list[Vec2i] | None = None, removed_chunks: list[Vec2i] | None = None) -> None:
         if removed_chunks:
-            self._deleted_chunks.update(removed_chunks)
             self._remove_chunk_sprites(removed_chunks)
 
         if new_chunks:
