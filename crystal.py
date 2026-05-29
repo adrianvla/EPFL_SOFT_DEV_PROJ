@@ -13,17 +13,17 @@ from utils import grid_to_pixels, rebuild_hitbox
 class CrystalColor(Enum):
     """Available crystal colors."""
     BLUE = "blue"
-    RED = "red"
-    BLACK = "black"
     YELLOW = "yellow"
+    RED = "red"
+    GREEN = "green"
 
 
 # Crystals : RGB
 CRYSTAL_COLORS: Final[dict[CrystalColor, tuple[int, int, int]]] = {
     CrystalColor.BLUE: (40, 220, 240),   # Light blue
-    CrystalColor.RED: (255, 128, 0),     # Light red
-    CrystalColor.BLACK: (80, 80, 80),    # Dark gray/black
-    CrystalColor.YELLOW: (152, 204, 0),  # Light yellow-green-ish
+    CrystalColor.YELLOW: (255, 180, 30),   # Golden yellow
+    CrystalColor.RED: (220, 40, 40),       # Red
+    CrystalColor.GREEN: (152, 204, 0),  # Green
 }
 
 
@@ -59,9 +59,9 @@ class Crystal(arcade.TextureAnimationSprite, DrawableSprite, CleanupMixin):
 # Crystal : generation probabaility (per color)
 CRYSTAL_COLOR_PROBABILITIES: Final[dict[CrystalColor, float]] = {
     CrystalColor.BLUE: 0.40,    # 40%
-    CrystalColor.RED: 0.25,     # 25%
-    CrystalColor.BLACK: 0.15,   # 15%
-    CrystalColor.YELLOW: 0.20,  # 20%
+    CrystalColor.YELLOW: 0.25,     # 25%
+    CrystalColor.RED: 0.15,   # 15%
+    CrystalColor.GREEN: 0.20,  # 20%
 }
 
 

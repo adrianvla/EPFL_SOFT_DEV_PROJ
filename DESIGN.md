@@ -40,11 +40,28 @@ What constants are defined?
 - `BOOMERANG_SPEED`: boomerang speed in px/frame (8).
 - `BOOMERANG_MAX_RANGE`: max boomerang travel distance (8 tiles).
 - `BOOMERANG_RETURN_THRESHOLD`: distance at which the boomerang snaps back to the player (8 px).
+- `CHUNK_SIZE`: tile size of a chunk (16).
+- `MAP_GENERATION_RADIUS`: chunks generated around the player (1).
+- `SIMULATION_DISTANCE_RADIUS`: chunks where enemies are simulated (1).
+- `LAZY_CHUNK_PROCESSING_PER_FRAME`: max chunks generated/removed per frame (1).
+- `NAVMESH_NODES_PER_CELL`: navmesh resolution per tile (3).
+- `BAT_SPEED` / `BAT_BOUNDARY_RADIUS` / `BAT_CHANGE_DIRECTION_PROBABILITY`: bat parameters.
+- `SLIME_SPEED` / `SLIME_BOUNDARY_SIZE`: slime parameters.
+- `GREEN_CRYSTAL_KILL_RADIUS` / `SLOW_DOWN_TIME`: crystal effect parameters.
 
 # direction.py
 How are directions represented?
 ---
 `Direction` is an `Enum` with four values: `NORD`, `EST`, `SUD`, `OUEST`. It exposes three properties: `dx` (horizontal delta: +1 for EST, −1 for OUEST, 0 otherwise), `dy` (vertical delta: +1 for NORD, −1 for SUD, 0 otherwise), and `opposite` (the reverse direction). These are used for player movement, facing, and boomerang launch direction.
+
+`AngledDirection` is a separate class for continuous (non-cardinal) directions. It stores an angle in radians and exposes `dx = cos(angle)`, `dy = sin(angle)`, `opposite` (angle + π). Supports `+`, `-`, `*`, `/` on the angle value. Used by the Bat enemy for free-angle flight.
+
+# vector.py
+What are Vec2 and Vec2i?
+---
+`VecBase[T]` is a frozen dataclass generic over `int | float`. It provides element-wise `+`, `-`, scalar `*`, negation, tuple equality (`Vec2i(3,4) == (3,4)`), hashing (usable as dict keys), indexing (`vec[0]`), and iteration.
+- `Vec2(VecBase[float])` has `length` (hypot) and `normalize`. Used for positions, velocities.
+- `Vec2i(VecBase[int])` has `__lt__` for sorting (used in A* priority queues). Used for grid coords, chunk indices.
 
 # player.py
 How does the player work?
@@ -85,12 +102,25 @@ It simpy draws the player sprite.
 # enemy.py
 What is the Enemy class?
 ---
-`Enemy` is an abstract base class (ABC) that extends `arcade.TextureAnimationSprite`. It provides the shared infrastructure for all enemy types: a private `_sprite_list` for rendering (created in `__init__`), a default `draw()` method, and an abstract `on_update(delta_time)` that each concrete enemy must implement. This allows adding new enemy types by simply subclassing `Enemy`.
+`Enemy` is an abstract base class (ABC) that extends `arcade.TextureAnimationSprite`, `DrawableSprite`, and `CleanupMixin`. It provides the shared infrastructure for all enemy types: a private `_sprite_list` for rendering (from `DrawableSprite`), a default `draw()` method, abstract `_do_update(delta_time)` that each enemy implements, and a `cleanup()` for removing itself from `GameView` tracking lists. `on_update` handles animation updates + hitbox rebuild + delegates to `_do_update`. `on_map_update(game_map, player, obstacles)` is a hook for when chunks change — by default it recenters the enemy's boundary.
+
+# boundary.py
+What is a Boundary? How do enemies use it?
+---
+`Boundary` is an ABC with two implementations: `CircleBoundary` (center + radius) and `RectangularBoundary` (left/right/bottom/top edges).
+- `contains(x, y)`: returns if a point is inside.
+- `clamp(x, y)`: returns the nearest point inside the boundary.
+- `recenter(x, y)`: moves the boundary to a new center, preserving size.
+- `AABB()`: returns the axis-aligned bounding box (can include ±inf for unconstrained axes).
+
+`CircleBoundary` is used by Bat — `contains` checks `hypot(dx, dy) <= radius`. `RectangularBoundary` is used by Spinner and Slime — spinner sets unused axes to ±inf (creating a 1D corridor), slime uses it as a patrol zone for pathfinding.
+
+Boundaries are the unified way enemies constrain their movement. The AABB is used by `GameView` to determine which chunks an enemy touches for simulation.
 
 # spinner.py
 How do spinners work?
 ---
-`Spinner` extends `Enemy`. It bounces back and forth along a single axis (horizontal or vertical). At construction, `compute_spinner_limits` (from `map.py`) scans in both directions from the spinner's grid position to find the nearest bushes or map edges, giving boundary limits. In `on_update`, the spinner moves by `SPINNER_SPEED` and reverses direction when it hits a boundary.
+`Spinner` extends `Enemy`. It bounces back and forth along a single axis (horizontal or vertical). At construction, `_compute_boundary` scans the map for bushes and creates a `RectangularBoundary` corridor (unused axis set to ±inf). The spinner moves by `SPINNER_SPEED` along its axis; on boundary exit it clamps position and reverses. This replaced the old `compute_spinner_limits` in `map.py`.
 ---
 We convert the position (x,y) in pixels and to begin with we find how fare the spinner can move and set all the movement restrictions (in each direction) to 0. If If we are dealing with a horizontal spinner (i.e. a spinner that moves horizontally), the we will move its horizontal position according to `SPINNER_SPEED`. At the same time, we also calculate the movement limits of the spinner. We do the same for the vertical spinners.
 ### on_update
@@ -98,6 +128,11 @@ This method is called every frame.
 The animation of the spinner is always updated. The spinner moves based on velocity.
 We also convert boundaries into floats.
 As aforemtioned, the spinner is constantly moving and when it reaches a boundary, we first clamp its postion, and then we reverse the movement direction. We do that for all the movement (i.e. right, left, up, down).
+
+# bat.py
+How does the bat work?
+---
+`Bat` extends `Enemy` and uses `AngledDirection` + `CircleBoundary` for free-angle flight within a circular zone. `_compute_boundary(x, y)` creates a `CircleBoundary` with radius `BAT_BOUNDARY_RADIUS` (5 tiles). In `_do_update`, the bat moves by `BAT_SPEED` in its current direction; if the next position would exit the boundary, it flips to `direction.opposite`. With 5% probability per frame, it adds Gaussian noise (σ = π/12) to its angle for steering.
 
 # crystal.py
 How do crystals work?
@@ -110,6 +145,17 @@ This method is called every frame to make the crystal animate.
 When a crystal is collected by the player, a sound is emitted.
 ### draw
 It draws the crystal only if it has not been collected.
+
+# crystal_effects.py
+How do crystal effects work?
+---
+`CrystalEffect` is an ABC with four implementations — one per `CrystalColor` (yellow, red, green, blue). When a crystal is collected, the corresponding effect activates.
+- **Yellow**: slows all enemies to 25% speed for 10 seconds.
+- **Red**: ghost mode — player is invincible for 10 seconds.
+- **Green**: kills all enemies within `GREEN_CRYSTAL_KILL_RADIUS` of the crystal. Draws a green circle outline for 0.5s.
+- **Blue**: teleports the player to a random `GRASS` tile anywhere on the map.
+
+`CRYSTAL_EFFECTS` is a dict mapping `CrystalColor → CrystalEffect` instance. Effects expose `activate(game_view, x, y)`, `update(delta_time)` (for timed effects), and `get_enemy_speed_multiplier()`.
 
 # hole.py
 How do holes work?
@@ -129,7 +175,7 @@ It computes all positions where the player should fall and for each hole, we mar
 # boomerang.py
 How does the boomerang work?
 ---
-`Boomerang` extends `TextureAnimationSprite`. Its state is tracked by a `BoomerangState` enum: `INACTIVE`, `LAUNCHING`, `RETURNING`.
+`Boomerang` extends `Weapon`. Its state is tracked by a `BoomerangState` enum: `INACTIVE`, `LAUNCHING`, `RETURNING`.
 - `launch()` starts the boomerang from the player's position in the player's facing direction.
 - In `LAUNCHING` state, the boomerang travels in a straight line. If it hits a wall, a spinner, or reaches max range, it transitions to `RETURNING`.
 - In `RETURNING` state, the boomerang homes toward the player. When close enough (`BOOMERANG_RETURN_THRESHOLD`), it becomes `INACTIVE`.
@@ -150,7 +196,7 @@ This method allows to draw the boomerang, only when it is active (which makes se
 # map.py
 How are maps loaded and represented?
 ---
-`GridCell` is an `Enum` with values: `GRASS`, `BUSH`, `CRYSTAL`, `SPINNER_H`, `SPINNER_V`, `HOLE`. `Map` stores width, height, player start position, and a 2D grid of `GridCell` values (indexed by `[y][x]`).
+`Map` stores chunks in `dict[Vec2i, Chunk]` (16×16 tile blocks). Imported from `cell_types.py`: `GridCell` enum (11 types). Supports finite maps (file-based) and infinite maps (chunk-based with procedural or tiled generation). `from_chunks()` classmethod creates a Map from pre-built chunks. Built-in navmesh graph (NetworkX) for pathfinding — incrementally updated via `add_chunk()` / `remove_chunk()` / `regenerate_graph()`.
 ### load_map_from_string / load_map_from_file
 Parses a text format with `key: value` config lines (width, height), then a `---` separator, then the grid rows (top to bottom), then a closing `---`. Characters: space = grass, `x` = bush, `*` = crystal, `s`/`S` = horizontal/vertical spinner, `O` = hole, `P` = player start. The grid is reversed so that `grid[0]` corresponds to `y=0` (bottom).
 ### compute_spinner_limits
@@ -184,7 +230,19 @@ Then, since ASCII map is top-to-bottom and Python list indexing is bottom-to-top
 It opens the file at the given path in read mode. Then, the method `load_map_from_string` does the job.
 ### compute_spinner_limits
 If the movement is horizontal, towards the left: We start at the spinner's current x position. We move to the left (x-1, x-2, ...) until it hits a bush or reaches the left edge of the map. `left` is the farthest left spinner can go.
-We do the same for the other three directions and return the horizontal and vertical ranges for horizontal and vertical spinners, respectively
+We do the same for the other three directions and return the horizontal and vertical ranges for horizontal and vertical spinners, respectively. (Note: post-refactor, this logic lives in `Spinner._compute_boundary` which creates a `RectangularBoundary`.)
+
+# cell_types.py
+What are the grid cell types?
+---
+`GridCell` is an `Enum` with 11 values: `GRASS`, `BUSH`, `CRYSTAL`, `SPINNER_H`, `SPINNER_V`, `HOLE`, `BAT`, `SLIME`, `SWITCH`, `GATE`, `LAVA`. It was extracted from `map.py` into its own file to break circular imports and centralize the type definition. It's used by 18 files across the project. `InvalidMapFileException` also lives here.
+
+# graph_utils.py
+How does navmesh node placement work?
+---
+Two pure functions for slime pathfinding:
+- `navmesh_positions_in_cell(grid_coordinate, node_count)`: divides a tile into `node_count` evenly-spaced positions along one axis. E.g., with `NAVMESH_NODES_PER_CELL = 3`, a tile is split into 3 sub-points per axis (9 per cell).
+- `nearest_navmesh_coordinate(value, node_count)`: snaps a continuous pixel coordinate to the nearest navmesh node position. Used by slime to align itself with the navmesh each frame.
 
 # gameview.py
 How are sprites managed? When are on_draw and on_update called? How does keyboard input work?
@@ -217,12 +275,24 @@ We then detect any crystal collision.
 If the player dies or falls, then we restart the game.
 ### on_key_press
 If we press the _espace_ button, we restart the game.
-If we press the _D_ button, a boomerang is released.
+If we press the _D_ button, we fire the active weapon (`self.loadout.use(...)`).
+If we press the _R_ button, we cycle to the next weapon (`self.loadout.cycle()`).
 If we press a direction button, the player moves in that direction.
-# weapon.py
+### Sprite lists and spatial hash
+Sprite lists for ground, static obstacles, obstacles, and lava use `arcade.SpriteList(use_spatial_hash=True)` for fast collision detection. The spatial hash is Arcade's built-in grid — no custom implementation. Lava (`GridCell.LAVA`) is purely cosmetic: it uses the grass texture and doesn't block movement or kill the player.
+### Simulation distance
+Only enemies within `SIMULATION_DISTANCE_RADIUS` (1 chunk) of the player's chunk are updated and drawn. `_simulated_enemies` is computed each frame from `_enemy_to_chunks` (which chunks each enemy spans via its boundary's AABB). Enemies outside this range are frozen.
+### Map swapping / chunk lifecycle
+The `chunked_map_manager` generates/removes chunks via `on_map_update(new_chunks, removed_chunks)` callback. New chunks → `_patch_from_new_chunks()` lazily loads sprites. Removed chunks → `_remove_chunk_sprites()` uses `CleanupMixin.cleanup()` for entity cleanup. Chunk removal is rate-limited to `LAZY_CHUNK_PROCESSING_PER_FRAME` chunks per frame to avoid lag spikes.
+# weapons.py
+How does the weapon system work?
+---
+`Weapon` is an ABC defining the contract: `use(x, y, direction)`, `tick(delta_time, ...)` that returns `(killed_enemies, collected_crystals)`, `draw()`, `is_active`, and `icon_texture`. Concrete implementations: `Boomerang` (boomerang.py) and `Sword` (sword.py).
+
+`Loadout` owns a `dict[type[Weapon], Weapon]` (keyed by class) and delegates to the active weapon. Controls: `R` cycles to the next weapon (blocked if any weapon is active), `D` fires the active weapon (blocked if that weapon is already active). `Loadout.tick(...)` is called every frame with the full game state — only the active weapon ticks. Weapons never mutate game state directly; they return kill/collect lists for `GameView` to process.
 
 # sword.py
-The sword is a weapon, it has a sprite animation for each direction. 
+The sword is a weapon (`Sword(Weapon)`), it has a sprite animation for each direction. 
 We first map each direction with the corresponding sword swing animation.
 ### @property -> is_active
 It returns whether the sword is currently being used.
@@ -246,6 +316,7 @@ Then for each enemy, we check if it was killed. If so, we append it to the `kill
 It draws the sword only when it is active.
 
 # slime.py
+`Slime` extends `Enemy`. It uses A* pathfinding on the map's navmesh graph to chase the player or patrol randomly. `_compute_boundary(x, y)` creates a `RectangularBoundary` that constrains patrol targets — only nodes inside the boundary can be picked for random movement.
 ### @property, path
 It returns a list of nodes which will be the route that the slime will follow, i.e. it gives access to the slimes's current path.
 ### __nearest_node
@@ -265,7 +336,7 @@ In short:
 _Purpose: Compute a path from the slime to a destination._
 We convert the target position into a valid navmesh node, because pathfinding uses only valid nodes.
 If we are already going to the goal and we already have a path, we do nothing.
-Otherwise we compute path with `dijkstra` by finding the shortest path from start to goal. To do so, we use `weight` which represents the distance between nodes. If no path exists or the node is invalid, the slime stops moving.
+Otherwise we compute path with A* (using Euclidean distance heuristic) by finding the shortest path from start to goal. To do so, we use `weight` which represents the distance between nodes. If no path exists or the node is invalid, the slime stops moving.
 We compute the path by concatenating `prefix` and `path[1:]`. We remove `path[0]` because we are already at the starting position (to avoid backward movements). The `prefix` is to preserve smooth movement.
 If we have a path, we take the first node in the path and set it as an immediate target (tje slime moves node by node).
 If there is no path, the slime stays where it is.
@@ -288,7 +359,18 @@ We compute the distance to the current destination node using the _hypot_ distan
 We move the slime towards the desinnation at `SLIME_SPEED`. If the distance is smaller than `SLIME_SPEED`, we just jumpt to the destination.
 We check if the slime reached the current node. If yes, we move to the next node in the path (or stop if no more nodes). If the slime finished its path and isn't moving, we pick a new random path.
 
+# mixins.py
+What are CleanupMixin and DrawableSprite?
+---
+`CleanupMixin` provides a `cleanup(game_view)` method that removes the sprite from `GameView` lists declared via `_cleanup_game_view_lists` (e.g., `Enemy` sets it to `("enemies",)`). Used by `Enemy`, `Crystal`, `Hole`, `Switch`, `Gate` for automatic removal on death/collection.
+
+`DrawableSprite` wraps a sprite in its own `_draw_list` so `draw()` works standalone. `_init_drawable()` creates the list and appends `self`. Used by `Enemy`, `Crystal`, `Hole`, and `StateDrawable`.
+
+`rebuild_hitbox(sprite, points)` in `utils.py` rebuilds a sprite's hitbox after animation frame changes (needed because `arcade.TextureAnimationSprite` doesn't auto-update hitboxes). Called per-frame in `Enemy.on_update`.
+
 # switch_gate_system.py
+## StateDrawable
+`StateDrawable(arcade.Sprite, DrawableSprite, ABC)` is the common base for `Switch` and `Gate`. It stores grid coords, converts to pixels via `grid_to_pixels()`, and provides the `_get_texture()` hook for state-dependent textures. `draw()` refreshes the texture each frame so state changes are reflected visually.
 ## Switch
 _Purpose : This class represents a switch in the game that the player can activate or desactivate. Each switch can affect one or more gates._
 ### __hash__
@@ -338,7 +420,7 @@ Comment gérez-vous le fait que vous avez maintenant deux types d’armes, avec 
 On a créé une abstract base class pour une weapon. On a utilisé ça et pas juste une classe normale avec des fonctions qui si ne sont pas overriden ils raisent une NotImplementedError, mais cela revient au même. On aurait pu faire de la manière avec le raise.
 Puis on a inherit cette classe pour les deux armes. On a utilisé une classe pour le Loadout du joueur, qui s'occupe du changement des armes et d'appliquer les bonnes méthodes à l'arme utilisée sur le moment.
 Pensez-vous que vous pourriez ajouter une troisième arme sans tout refaire ?
-Oui, on n'a qu'à rajouter une 3eme classe pour une 3eme arme, puis de la register dans ActiveWeapon, et puis dans la ligne `self.loadout = Loadout([Boomerang(), Sword(), notre_3eme_arme()])` de gameview.py.
+Oui, on n'a qu'à rajouter une 3eme classe pour une 3eme arme, puis de l'ajouter dans la ligne `self.loadout = Loadout([Boomerang(), Sword(), notre_3eme_arme()])` de gameview.py.
 
 On a du faire le collision detection de l'épée en utilisant arcade.hitbox.algo_bounding_box, donc son bounding box, car le sprite de l'épée avait trop de pixels transparents, donc on n'arrivait pas à tuer des ennemis. En utilisant le bounding box de l'épée cela a fixé le problème.
 
@@ -371,7 +453,7 @@ Si vous avez n×n nœuds par cellule, et une carte de taille m×m$, quelle est l
 - Gen. graphe: O(m^2 n^2) — chaque cellule teste <=9 voisins pour les bush
 - Connexions entre noeuds: Chaque noeud a <= 8 voisins → O(m^2 n^2) arêtes au total.
 - Recherche du noeud le plus proche: O(m^2 n^2) pour scanner tous les noeuds, et sinon calcul direct en O(1)
-- Pathfinding Dijkstra: On a V = O(m^2 n^2), E = O(m^2 n^2). Donc c'est en O(V log V + E) = O(m^2 n^2 log(m^2 n^2)) = O(m^2 n^2 log(mn)).
+- Pathfinding A*: On a V = O(m^2 n^2), E = O(m^2 n^2). Heuristique: distance euclidienne. Complexité similaire à Dijkstra mais accéléré par l'heuristique.
 
 On a choisi pyyaml pour YAML. Utilisé comme `import yaml`.
 On a changé dans gameview comment les obstacles marchent. Maintenant il y a obstacles et static_obstacles. Obstacles inclut tous les obstacles comme les gates fermés et static_obstacles. Static obstacles n'inclut que les obstacles comme les murs. Donc obstacles peut changer. On a fait ça pour le pathfinding
@@ -413,7 +495,7 @@ Comme "la map doit être immuable", on ne peut pas la changer, il faut donc recr
 Les enemies doivent updater leur état quand la map change (nouveau graph/limites (boundaries) ).
 - Enemy.on_map_swap(game_map, player, obstacles) est un hook que les subclasses override.
 - Bat recentre sa CircleBoundary autour de sa position actuelle.
-- Spinner appelle update_map() qui recompute compute_spinner_limits selon les nouveaux bushes de la map.
+- Spinner appelle update_map() qui recompute sa RectangularBoundary selon les nouveaux bushes de la map.
 - Slime appelle update_map() qui remplace ses références _map, _player, _walls, clear son path, et recentre sa boundary.
 
 *Boundary recentering*
@@ -455,7 +537,7 @@ _simulated_enemies est un set d'ennemis qui sont dans la simulation distance du 
 Pour cela on calcule le AABB (axis-aligned bounding box, ou tout simplement (x_min, x_max, y_min, y_max) du Boundary) des bounding boxes.
 Comme Gameview s'occupe de la simulation, on lui a juste rajouté des méthodes, en voici la liste:
 - _get_chunks_for_enemy(enemy): retourne un set de chunks que l'ennemi touche. Utilisée pour savoir quels chunks doivent être affectés par l'ennemi.
-- _register_enemy_chunks(enemy): update _enemy_to_chunks et _entities_by_chunk
+- _register_enemy_chunks(enemy): update _enemy_to_chunks et _sprites_by_chunk
 - _unregister_enemy_chunks(enemy): fait l'inverse de ce qui est en haut (quand un enemy meurt/disparaît par exemple)
 - _update_enemy_chunk_mapping(enemy): marche comme register_enemy_chunks mais update au lieu de overwrite
 - _get_enemies_in_simulation_range(): retourne un set d'ennemis qu'il faut simuler

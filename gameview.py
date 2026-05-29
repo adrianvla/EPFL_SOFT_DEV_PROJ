@@ -18,7 +18,7 @@ from constants import (
     SIMULATION_DISTANCE_RADIUS,
     SLIME_BOUNDARY_SIZE,
     TILE_SIZE,
-    YELLOW_CRYSTAL_KILL_RADIUS,
+    GREEN_CRYSTAL_KILL_RADIUS,
     DRAW_NAVMESHES, LAZY_CHUNK_PROCESSING_PER_FRAME,
 )
 
@@ -54,9 +54,9 @@ MINIMAP_CHUNK_SIZE = 16
 
 _CRYSTAL_DISPLAY_ORDER: Final[list[CrystalColor]] = [
     CrystalColor.BLUE,
-    CrystalColor.RED,
-    CrystalColor.BLACK,
     CrystalColor.YELLOW,
+    CrystalColor.RED,
+    CrystalColor.GREEN,
 ]
 
 class GameView(arcade.View):
@@ -173,7 +173,7 @@ class GameView(arcade.View):
             "",
             0,
             0,
-            arcade.color.ORANGE,
+            arcade.color.YELLOW,
             font_size=7,
             bold=True,
             anchor_x="left",
@@ -182,10 +182,19 @@ class GameView(arcade.View):
             "",
             0,
             0,
-            arcade.color.ORANGE,
+            arcade.color.YELLOW,
             font_size=9,
             bold=True,
             anchor_x="right",
+        )
+        self._ghost_text = arcade.Text(
+            "",
+            0,
+            0,
+            arcade.color.RED,
+            font_size=7,
+            bold=True,
+            anchor_x="left",
         )
 
         if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
@@ -326,9 +335,11 @@ class GameView(arcade.View):
                 if chunk in self._sprites_by_chunk:
                     self._sprites_by_chunk[chunk].discard(enemy)
         for chunk in new_chunks:
-            if chunk not in self._sprites_by_chunk:
-                self._sprites_by_chunk[chunk] = set()
-            self._sprites_by_chunk[chunk].add(enemy)
+            # Only add to chunks that are actually loaded (have sprites).
+            # Creating entries for unloaded chunks causes _patch_from_new_chunks
+            # to skip them when they are later generated.
+            if chunk in self._sprites_by_chunk:
+                self._sprites_by_chunk[chunk].add(enemy)
         self._enemy_to_chunks[enemy] = new_chunks
 
     def _get_enemies_in_simulation_range(self) -> set[Enemy]:
@@ -555,15 +566,13 @@ class GameView(arcade.View):
             inv_text.y = cy - FONT_SIZE // 2
             inv_text.color = text_color
             inv_text.draw()
-
-            if color == CrystalColor.RED and self._effects[CrystalColor.RED].timer > 0:
-                self._slow_text.text = f"Slow ({int(self._effects[CrystalColor.RED].timer)}s)"
+            if color == CrystalColor.YELLOW and self._effects[CrystalColor.YELLOW].timer > 0:
+                self._slow_text.text = f"Slow ({int(self._effects[CrystalColor.YELLOW].timer)}s)"
                 self._slow_text.x = cx + DIAMOND_SIZE + 4 + 23
                 self._slow_text.y = cy - FONT_SIZE // 2
                 self._slow_text.draw()
-
-            if color == CrystalColor.RED and self._effects[CrystalColor.RED].timer > 0:
-                slow_text = f"Slow ({int(self._effects[CrystalColor.RED].timer)}s)"
+            if color == CrystalColor.YELLOW and self._effects[CrystalColor.YELLOW].timer > 0:
+                slow_text = f"Slow ({int(self._effects[CrystalColor.YELLOW].timer)}s)"
                 text_x = cx - DIAMOND_SIZE - 22
                 text_y = cy - (FONT_SIZE - 3) // 2 + 30
                 text_w = len(slow_text) * (FONT_SIZE - 3) * 0.55
@@ -577,6 +586,11 @@ class GameView(arcade.View):
                 self._slow_popup_text.x = text_x
                 self._slow_popup_text.y = text_y
                 self._slow_popup_text.draw()
+            if color == CrystalColor.RED and self.player.ghost_mode:
+                self._ghost_text.text = f"Ghost ({int(self.player.ghost_mode_duration)}s)"
+                self._ghost_text.x = cx + DIAMOND_SIZE + 4 + 23
+                self._ghost_text.y = cy - FONT_SIZE // 2
+                self._ghost_text.draw()
 
             y -= LINE_HEIGHT 
 

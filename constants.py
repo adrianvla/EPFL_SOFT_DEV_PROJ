@@ -27,8 +27,8 @@ SPINNER_SPEED = 3
 HOLE_FALL_DISTANCE = 16
 """Maximum distance (in pixels) from a hole center at which the player falls."""
 
-YELLOW_CRYSTAL_KILL_RADIUS = 6 * TILE_SIZE
-"""Radius within which enemies are killed when the player collects a yellor cristal"""
+GREEN_CRYSTAL_KILL_RADIUS = 6 * TILE_SIZE
+"""Radius within which enemies are killed when the player collects a green crystal"""
 
 BOOMERANG_SPEED = 8
 """Speed of the boomerang, in pixels per frame."""
@@ -86,4 +86,4 @@ LAZY_CHUNK_PROCESSING_PER_FRAME: Final[int] = 1
 """Maximum number of chunks to process per frame"""
 
 SLOW_DOWN_TIME: Final[int] = 10
-"""Time that ennemies slow down when the player collects orange cristals"""
+"""Time that ennemies slow down when the player collects yellow crystals"""

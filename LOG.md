@@ -93,9 +93,9 @@
 
 ### Week 12 — 2026-05-24 to 2026-05-25
 - Added colored crystals (cristaux colorés):
-  - **Orange crystal**: slows enemies on pickup
-  - **Black crystal**: player becomes an immortal ghost
-  - **Yellow crystal**: kills nearby enemies on pickup; later enhanced with laser + damage area
+- **Yellow crystal**: slows enemies on pickup
+- **Red crystal**: player becomes an immortal ghost
+  - **Green crystal**: kills nearby enemies on pickup; later enhanced with laser + damage area
   - **Blue crystal**: teleports the player on pickup
 - Changed crystal effect to activate every 3 crystals collected (`CRYSTAL_EFFECT_THRESHOLD`)
 

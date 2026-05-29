@@ -19,10 +19,10 @@ Vous incarnez un aventurier qui explore des maps remplies d'ennemis, de cristaux
   - **Bat** 🦇 — vole en cercle, change de direction aléatoirement.
   - **Slime** 🟢 — vous traque en utilisant un algorithme de pathfinding (A\* sur un navmesh) !
 - **Cristaux** 💎 — Quatre couleurs, quatre effets différents :
-  - 🟡 **Jaune** — tue les ennemis alentour.
-  - 🟠 **Orange** — ralentit les ennemis.
+  - 🟢 **Vert** — tue les ennemis alentour.
+  - 🟡 **Jaune** — ralentit les ennemis.
   - 🔵 **Bleu** — téléporte le joueur.
-  - ⚫ **Noir** — rend le joueur invincible (mode fantôme).
+  - 🔴 **Rouge** — rend le joueur invincible (mode fantôme).
 - **Interrupteurs & Portails** — Activez des interrupteurs pour ouvrir des portails. Les conditions d'ouverture peuvent être combinées avec `and`, `or` et `not`.
 - **Map infinie** 🌍 — Le monde est généré par *chunks* (comme Minecraft, mais en 2D). Plus vous explorez, plus la carte s'étend.
 - **Système de score** — Chaque cristal collecté augmente votre score.
@@ -96,7 +96,7 @@ uv run python main.py maps/map1.txt
 ```
 
 Vous apparaissez en bas au centre. Dans cette map vous trouverez :
-- Des cristaux à collecter 🟡🟠🔵⚫
+- Des cristaux à collecter 🟢🟡🔵🔴
 - Un spinner horizontal (`s`) qui fait des allers-retours
 - Des spinners verticaux (`S`)
 - Une chauve-souris (`b`) qui vole en cercle

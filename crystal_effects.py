@@ -7,7 +7,7 @@ import arcade
 from crystal import CrystalColor
 from utils import grid_to_pixels
 
-from constants import SLOW_DOWN_TIME
+from constants import SLOW_DOWN_TIME, TILE_SIZE
 
 if TYPE_CHECKING:
     from gameview import GameView
@@ -39,7 +39,7 @@ class CrystalEffect(ABC):
         return 0.0
 
 
-class RedCrystalEffect(CrystalEffect):
+class YellowCrystalEffect(CrystalEffect):
     """Slowdown effect: 25% speed for 10 seconds"""
     
     def __init__(self) -> None:
@@ -65,14 +65,14 @@ class RedCrystalEffect(CrystalEffect):
         self._enemy_slowdown_multiplier = 0.25
 
 
-class BlackCrystalEffect(CrystalEffect):
+class RedCrystalEffect(CrystalEffect):
     """Ghost mode: the player becomes a phantom for 10 seconds"""
 
     def activate(self, game_view: "GameView", crystal_x: float, crystal_y: float) -> None:
         game_view.player.activate_ghost_mode(duration=10.0)
 
 
-class YellowCrystalEffect(CrystalEffect):
+class GreenCrystalEffect(CrystalEffect):
     """Kill enemies within a radius."""
     
     def __init__(self) -> None:
@@ -89,16 +89,16 @@ class YellowCrystalEffect(CrystalEffect):
     
     def draw(self) -> None:
         if self.is_active():
-            arcade.draw_circle_outline(self.center_x, self.center_y, self.radius, arcade.color.YELLOW, 2)
+            arcade.draw_circle_outline(self.center_x, self.center_y, self.radius, arcade.color.GREEN, 2)
 
     def activate(self, game_view: "GameView", crystal_x: float, crystal_y: float) -> None:
-        from constants import YELLOW_CRYSTAL_KILL_RADIUS
+        from constants import GREEN_CRYSTAL_KILL_RADIUS
         
         enemies_to_kill = []
         for enemy in game_view.enemies:
             ex, ey = enemy.position
             distance = ((ex - crystal_x) ** 2 + (ey - crystal_y) ** 2) ** 0.5
-            if distance <= YELLOW_CRYSTAL_KILL_RADIUS:
+            if distance <= GREEN_CRYSTAL_KILL_RADIUS:
                 enemies_to_kill.append(enemy)
 
         for enemy in enemies_to_kill:
@@ -110,20 +110,30 @@ class YellowCrystalEffect(CrystalEffect):
 
         self.center_x = crystal_x
         self.center_y = crystal_y
-        self.radius = YELLOW_CRYSTAL_KILL_RADIUS
+        self.radius = GREEN_CRYSTAL_KILL_RADIUS
         self.duration = 0.5
 
 
 class BlueCrystalEffect(CrystalEffect):
-    """Teleports the player to a random grass location"""
+    """Teleports the player to a random grass location within a radius."""
+
+    TELEPORT_RADIUS = 8
 
     def activate(self, game_view: "GameView", crystal_x: float, crystal_y: float) -> None:
         from cell_types import GridCell
-        
+
+        px, py = game_view.player.pos
+        pcx = int(px // (TILE_SIZE))
+        pcy = int(py // (TILE_SIZE))
         grass_cells = []
-        for x, y, cell in game_view.map.items():
-            if cell == GridCell.GRASS:
-                grass_cells.append((x, y))
+        for dy in range(-self.TELEPORT_RADIUS, self.TELEPORT_RADIUS + 1):
+            for dx in range(-self.TELEPORT_RADIUS, self.TELEPORT_RADIUS + 1):
+                x, y = pcx + dx, pcy + dy
+                try:
+                    if game_view.map.get(x, y) == GridCell.GRASS:
+                        grass_cells.append((x, y))
+                except IndexError:
+                    pass
 
         if grass_cells:
             x, y = random.choice(grass_cells)
@@ -133,17 +143,17 @@ class BlueCrystalEffect(CrystalEffect):
 
 # Map colors to their effects
 CRYSTAL_EFFECTS = {
-    CrystalColor.RED: RedCrystalEffect(),
-    CrystalColor.BLACK: BlackCrystalEffect(),
     CrystalColor.YELLOW: YellowCrystalEffect(),
+    CrystalColor.RED: RedCrystalEffect(),
+    CrystalColor.GREEN: GreenCrystalEffect(),
     CrystalColor.BLUE: BlueCrystalEffect(),
 }
 
 
 def create_crystal_effects() -> dict[CrystalColor, CrystalEffect]:
     return {
-        CrystalColor.RED: RedCrystalEffect(),
-        CrystalColor.BLACK: BlackCrystalEffect(),
         CrystalColor.YELLOW: YellowCrystalEffect(),
+        CrystalColor.RED: RedCrystalEffect(),
+        CrystalColor.GREEN: GreenCrystalEffect(),
         CrystalColor.BLUE: BlueCrystalEffect(),
     }
