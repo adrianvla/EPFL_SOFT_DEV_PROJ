@@ -48,7 +48,7 @@ class Enemy(arcade.TextureAnimationSprite, ABC):
             scale=(self.scale_x, self.scale_y),
         )
 
-    def on_map_swap(
+    def on_map_update(
         self,
         game_map: Map,
         player: Player,

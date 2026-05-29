@@ -17,7 +17,7 @@ class ChunkedMapManager:
     _auto_expand: bool
     _source_map: Map | None
     _base_map: Map | None
-    on_map_update: Callable[[Map, list[Vec2i] | None, list[Vec2i] | None], None] | None = None
+    on_map_update: Callable[[list[Vec2i] | None, list[Vec2i] | None], None] | None = None
 
     def __init__(self, auto_expand: bool = True) -> None:
         self._memory = {}
@@ -60,7 +60,7 @@ class ChunkedMapManager:
                     self._current_map.add_chunk(chunk)
                 self._current_map.regenerate_graph()
 
-            self.on_map_update(self._current_map, new_chunks, None)
+            self.on_map_update(new_chunks, None)
 
     def remove_chunks(self, chunks: list[Vec2i]) -> None:
         if not chunks:
@@ -71,7 +71,7 @@ class ChunkedMapManager:
         if self.on_map_update is not None:
             if self._current_map is None:
                 self._current_map = self.build_map()
-            self.on_map_update(self._current_map, None, chunks)
+            self.on_map_update(None, chunks)
 
     # @profile
     def build_map(self) -> Map:

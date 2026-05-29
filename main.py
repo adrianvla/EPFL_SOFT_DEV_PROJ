@@ -22,10 +22,14 @@ def main() -> None:
             print(f"Error: invalid map file '{map_path}': {e}")
             sys.exit(1)
         cmm = ChunkedMapManager.from_map(game_map)
+        new_map = game_map
     else:
         game_map, sgs = load_map_from_file(DEFAULT_MAP_PATH)
         cmm = TiledChunkedMapManager(game_map, sgs)
         cmm.update((0, 0))
+        new_map = cmm._current_map
+        if new_map is None:
+            new_map = cmm.build_map()
 
     if cmm._auto_expand:
         window_width = MAX_WINDOW_WIDTH
@@ -35,7 +39,7 @@ def main() -> None:
         window_height = min(MAX_WINDOW_HEIGHT, game_map.height * TILE_SIZE)
 
     window = arcade.Window(window_width, window_height, WINDOW_TITLE)
-    game_view = GameView(game_map, sgs, chunked_map_manager=cmm)
+    game_view = GameView(new_map, sgs, chunked_map_manager=cmm)
     window.show_view(game_view)
     arcade.run()
     # game_view.on_update.print_stats()

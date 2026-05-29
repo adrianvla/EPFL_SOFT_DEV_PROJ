@@ -56,7 +56,7 @@ class GameView(arcade.View):
     world_width: int
     world_height: int
 
-    map: Map
+    map: Final[Map]
     player: Final[Player]
 
     grounds: Final[arcade.SpriteList[arcade.Sprite]]
@@ -750,10 +750,9 @@ class GameView(arcade.View):
         if direction is not None:
             self.player.on_direction_release(direction)
 
-    def on_map_update(self, new_map: Map, new_chunks: list[Vec2i] | None = None, removed_chunks: list[Vec2i] | None = None) -> None:
-        self.map = new_map
-        self.world_width = new_map.width * TILE_SIZE
-        self.world_height = new_map.height * TILE_SIZE
+    def on_map_update(self, new_chunks: list[Vec2i] | None = None, removed_chunks: list[Vec2i] | None = None) -> None:
+        self.world_width = self.map.width * TILE_SIZE
+        self.world_height = self.map.height * TILE_SIZE
 
         if removed_chunks:
             self._deleted_chunks.update(removed_chunks)
@@ -764,7 +763,7 @@ class GameView(arcade.View):
             self.hole_danger_zone = compute_hole_danger_zone(self.holes)
 
         for enemy in self.enemies:
-            enemy.on_map_swap(self.map, self.player, lambda: self.obstacles)
+            enemy.on_map_update(self.map, self.player, lambda: self.obstacles)
 
     def _reset_game(self) -> None:
         new_sgs = SwitchGateSystem(self.SGS.switch_configs, self.SGS.gate_configs)

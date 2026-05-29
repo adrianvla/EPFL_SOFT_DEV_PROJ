@@ -89,7 +89,7 @@ class Spinner(Enemy):
         gy = round((self.center_y - TILE_SIZE // 2) / TILE_SIZE)
         self.boundary = Spinner._compute_boundary(game_map, gx, gy, self._horizontal)
 
-    def on_map_swap(
+    def on_map_update(
         self,
         game_map: Map,
         player: Player,

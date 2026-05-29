@@ -179,14 +179,14 @@ class Slime(Enemy):
         self._goal = None
         self._last_player_cell = None
 
-    def on_map_swap(
+    def on_map_update(
         self,
         game_map: Map,
         player: Player,
         obstacles: Callable[[], arcade.SpriteList],
     ) -> None:
         self.update_map(game_map, player, obstacles)
-        super().on_map_swap(game_map, player, obstacles)
+        super().on_map_update(game_map, player, obstacles)
 
     def _do_update(self, delta_time: float) -> None:
         if arcade.has_line_of_sight(  # if we can see the player, we set the path to the player
