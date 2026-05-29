@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import arcade
@@ -50,7 +49,7 @@ class Enemy(arcade.TextureAnimationSprite, DrawableSprite, CleanupMixin, ABC):
         self,
         game_map: Map,
         player: Player,
-        obstacles: Callable[[], arcade.SpriteList],
+        obstacles: arcade.SpriteList,
     ) -> None:
         """Hook called when the game view is swapped to a new map.
 

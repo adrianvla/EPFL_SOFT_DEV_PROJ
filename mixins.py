@@ -19,6 +19,12 @@ class CleanupMixin:
 
 
 class DrawableSprite:
+    """Mixin that adds a self-referencing SpriteList for batched drawing.
+
+    Note: This intentionally creates a reference cycle (self -> _draw_list -> self).
+    Python's cyclic garbage collector handles this correctly. Do not break this
+    cycle with weak references as it would prevent rendering.
+    """
     _draw_list: arcade.SpriteList
 
     def _init_drawable(self) -> None:

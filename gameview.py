@@ -60,6 +60,8 @@ _CRYSTAL_DISPLAY_ORDER: Final[list[CrystalColor]] = [
     CrystalColor.GREEN,
 ]
 
+ChunkSprite = arcade.Sprite | Crystal | Hole | Enemy
+
 class GameView(arcade.View):
     map: Final[Map]
     player: Final[Player]
@@ -83,7 +85,7 @@ class GameView(arcade.View):
     _minimap_chunk_text: arcade.Text
     _minimap_pos_text: arcade.Text
 
-    _sprites_by_chunk: dict[Vec2i, set[arcade.Sprite | Crystal | Hole | Enemy]]
+    _sprites_by_chunk: dict[Vec2i, set[ChunkSprite]]
     
     _effects: dict[CrystalColor, CrystalEffect]
     _inventory_texts: dict[CrystalColor, arcade.Text]
@@ -235,15 +237,17 @@ class GameView(arcade.View):
         elif cell == GridCell.BAT:
             return Bat(grid_x, grid_y, SCALE)
         elif cell == GridCell.SLIME:
-            return Slime(grid_x, grid_y, SCALE, self.map, self.player, lambda: self.obstacles)
+            return Slime(grid_x, grid_y, SCALE, self.map, self.player, self.obstacles)
         elif cell == GridCell.LAVA:
             sprite = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
             sprite.position = (grid_to_pixels(grid_x), grid_to_pixels(grid_y))
             return sprite
         return None
 
-    def _add_entity_to_lists(self, entity: arcade.Sprite) -> None:
-        """Add entity to appropriate tracking lists and sprite list."""
+    def _register_entity(
+        self, entity: arcade.Sprite, chunk_sprites: set[ChunkSprite]
+    ) -> None:
+        """Register an entity in both type-specific lists and chunk tracking."""
         if isinstance(entity, Crystal):
             self.crystals.append(entity)
         elif isinstance(entity, Enemy):
@@ -256,13 +260,15 @@ class GameView(arcade.View):
                 self.obstacles.append(entity)
             elif entity.texture == TEXTURE_GRASS:
                 self.lava.append(entity)
+        chunk_sprites.add(entity)
 
-    def remove_enemy(self, enemy: Enemy) -> None:
+    def _remove_enemy(self, enemy: Enemy) -> None:
         """Remove enemy from tracking lists and sprite list."""
         if enemy in self.enemies:
             self.enemies.remove(enemy)
         for chunk_sprites in self._sprites_by_chunk.values():
             chunk_sprites.discard(enemy)
+        enemy.remove_from_sprite_lists()
 
     def _chunks_in_radius(self, cx: int, cy: int, radius: int) -> list[Vec2i]:
         """Return all chunks within radius chunks of (cx, cy)."""
@@ -303,8 +309,7 @@ class GameView(arcade.View):
             entity = self._create_entity(x, y, cell)
             if entity is None:
                 continue
-            self._add_entity_to_lists(entity)
-            chunk_sprites.add(entity)
+            self._register_entity(entity, chunk_sprites)
 
     def _get_chunks_for_enemy(self, enemy: Enemy) -> set[Vec2i]:
         chunk_size_px = CHUNK_SIZE * TILE_SIZE
@@ -523,7 +528,7 @@ class GameView(arcade.View):
         block_w = 80 + PADDING_X * 2
         block_h = LINE_HEIGHT * len(_CRYSTAL_DISPLAY_ORDER) + PADDING_Y * 2 + 7
         background_left = MARGIN
-        background_bottom = self.window.height - MARGIN - block_h + 5
+        background_bottom = self.window.height//2 - MARGIN - block_h + 5
 
         arcade.draw_rect_filled(
             arcade.LBWH(background_left, background_bottom, block_w, block_h),
@@ -531,7 +536,7 @@ class GameView(arcade.View):
         )
 
         x = MARGIN
-        y = self.window.height - MARGIN
+        y = self.window.height//2 - MARGIN
 
         for color in _CRYSTAL_DISPLAY_ORDER:
             count = self._inventory[color]
@@ -649,7 +654,7 @@ class GameView(arcade.View):
             self.SGS.switches,
         )
         for s in set(killed):
-            self.remove_enemy(s)
+            self._remove_enemy(s)
         for c in collected:
             self._collect_crystal(c)
 
@@ -660,6 +665,7 @@ class GameView(arcade.View):
         self.crystals.remove(crystal)
         for chunk_sprites in self._sprites_by_chunk.values():
             chunk_sprites.discard(crystal)
+        crystal.remove_from_sprite_lists()
         self.score += 1
         self.score_text.text = f"Score: {self.score}"
 
@@ -751,21 +757,19 @@ class GameView(arcade.View):
             self.hole_danger_zone = compute_hole_danger_zone(self.holes)
 
         for enemy in self.enemies:
-            enemy.on_map_update(self.map, self.player, lambda: self.obstacles)
+            enemy.on_map_update(self.map, self.player, self.obstacles)
 
     def _reset_game(self) -> None:
         new_sgs = SwitchGateSystem(self.SGS.switch_configs, self.SGS.gate_configs)
         if self.chunked_map_manager is not None:
             if isinstance(self.chunked_map_manager, TiledChunkedMapManager):
-                self.chunked_map_manager._base_sgs = new_sgs
-                self.chunked_map_manager.clear_memory()
-                self.chunked_map_manager.on_map_update = None
-                self.chunked_map_manager.update((0, 0))
-                new_map = self.chunked_map_manager._current_map
+                new_cmm = self.chunked_map_manager.clone_with_sgs(new_sgs)
+                new_cmm.update((0, 0))
+                new_map = new_cmm._current_map
                 if new_map is None:
-                    new_map = self.chunked_map_manager.build_map()
+                    new_map = new_cmm.build_map()
                 self.window.show_view(
-                    GameView(new_map, new_sgs, chunked_map_manager=self.chunked_map_manager)
+                    GameView(new_map, new_sgs, chunked_map_manager=new_cmm)
                 )
             else:
                 source_map = self.chunked_map_manager._source_map
@@ -773,7 +777,7 @@ class GameView(arcade.View):
                     new_cmm = ChunkedMapManager.from_map(source_map)
                     new_map = new_cmm.build_map()
                 else:
-                    new_cmm = self.chunked_map_manager
+                    new_cmm = self.chunked_map_manager.clone()
                     new_map = new_cmm.build_map()
                 self.window.show_view(
                     GameView(new_map, new_sgs, chunked_map_manager=new_cmm)
@@ -796,7 +800,7 @@ class GameView(arcade.View):
             if chunk is None:
                 continue
 
-            chunk_sprites: set[arcade.Sprite | Crystal | Hole | Enemy] = set()
+            chunk_sprites: set[ChunkSprite] = set()
 
             for local_y in range(CHUNK_SIZE):
                 for local_x in range(CHUNK_SIZE):
@@ -815,8 +819,7 @@ class GameView(arcade.View):
                     if entity is None:
                         continue
 
-                    self._add_entity_to_lists(entity)
-                    chunk_sprites.add(entity)
+                    self._register_entity(entity, chunk_sprites)
 
             self._sprites_by_chunk[chunk_coord] = chunk_sprites
 
@@ -827,23 +830,14 @@ class GameView(arcade.View):
                 continue
             for obj in chunk_sprites:
                 if isinstance(obj, Enemy):
-                    self.remove_enemy(obj)
+                    self._remove_enemy(obj)
                 elif isinstance(obj, Crystal):
                     if obj in self.crystals:
                         self.crystals.remove(obj)
-                    for other_sprites in self._sprites_by_chunk.values():
-                        other_sprites.discard(obj)
+                    obj.remove_from_sprite_lists()
                 elif isinstance(obj, Hole):
                     if obj in self.holes:
                         self.holes.remove(obj)
-                    for other_sprites in self._sprites_by_chunk.values():
-                        other_sprites.discard(obj)
+                    obj.remove_from_sprite_lists()
                 elif isinstance(obj, arcade.Sprite):
-                    if obj in self.grounds:
-                        self.grounds.remove(obj)
-                    if obj in self.static_obstacles:
-                        self.static_obstacles.remove(obj)
-                    if obj in self.obstacles:
-                        self.obstacles.remove(obj)
-                    if obj in self.lava:
-                        self.lava.remove(obj)
+                    obj.remove_from_sprite_lists()

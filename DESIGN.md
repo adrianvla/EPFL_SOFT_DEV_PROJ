@@ -578,3 +578,5 @@ On a aussi rajouté *rebuild_hitbox* pour rebuild le hitbox de sprites car il y 
 Notre switch gate system marche maintenant à l'aide de StateDrawable, une nouvelle ABC qui a le mixin de DrawableSprite et étend arcade.Sprite. C'est pour ne pas avoir du code dupliqué dans SwitchGateSystem comme draw() qui faisait la même chose dans les classes Switch et Gate.
 
 Nos classes de vecteurs étendent VecBase qui est une dataclass que ces classes Vec2 et Vec2i étendent. Cette classe dépend d'un type, sur lequel elle va faire les opérations scalaires, pour ne pas avoir une implémentation dupliquée.
+
+On a utilisé WeakRef dans SwitchGateSystem à cause de la circular reference SwitchGateSystem -> owns Gate -> strong ref à SwitchGateSystem -> Gate. Donc en gros c'est un cycle, donc ils ne seront pas free par le counting de ref de Python, ils ne seront free que quand le GC (garbage collector) le fera. 

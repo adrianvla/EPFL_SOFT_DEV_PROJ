@@ -31,16 +31,19 @@ class Boomerang(Weapon):
     _hit_switches: set[str]
 
     def __init__(self) -> None:
-        self._sprite = arcade.TextureAnimationSprite(
-            animation=ANIMATION_BOOMERANG, scale=SCALE
-        )
         self._sprite_list: arcade.SpriteList = arcade.SpriteList()
-        self._sprite_list.append(self._sprite)
+        self._sprite_list.append(
+            arcade.TextureAnimationSprite(animation=ANIMATION_BOOMERANG, scale=SCALE)
+        )
         self.state = BoomerangState.INACTIVE
         self._distance_travelled = 0.0
         self._dx = 0.0
         self._dy = 0.0
         self._hit_switches = set()
+
+    @property
+    def _sprite(self) -> arcade.TextureAnimationSprite:
+        return self._sprite_list[0]
 
     @property
     def is_active(self) -> bool:

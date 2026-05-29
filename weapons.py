@@ -33,6 +33,10 @@ class Weapon(ABC):
     ) -> tuple[list[Enemy], list[Crystal]]:
         """Update the weapon state. Return (killed enemies, collected crystals)."""
 
+    @property
+    @abstractmethod
+    def _sprite(self) -> arcade.TextureAnimationSprite:
+        """The weapon's sprite, for collision and drawing."""
     @abstractmethod
     def draw(self) -> None:
         """Draw the weapon"""

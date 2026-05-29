@@ -152,6 +152,13 @@ class ChunkedMapManager:
         self._current_map = None
         self._explored_chunks.clear()
 
+    def clone(self) -> "ChunkedMapManager":
+        """Return a fresh manager with the same configuration."""
+        new_cmm = ChunkedMapManager(auto_expand=self._auto_expand)
+        new_cmm._source_map = self._source_map
+        new_cmm._base_map = self._base_map
+        return new_cmm
+
     def force_update(self, player_position: tuple[float, float]) -> list[Vec2i]:
         """Immediately generate all chunks within MAP_GENERATION_RADIUS."""
         if not self._auto_expand:
@@ -177,7 +184,7 @@ class ChunkedMapManager:
 
     @property
     def explored_chunks(self) -> set[Vec2i]:
-        return self._explored_chunks
+        return set(self._explored_chunks)
 
     @classmethod
     def from_map(cls, game_map: Map) -> "ChunkedMapManager":
@@ -221,6 +228,10 @@ class TiledChunkedMapManager(ChunkedMapManager):
     def clear_memory(self) -> None:
         super().clear_memory()
         self._materialized_tiles = {Vec2i(0, 0)}
+
+    def clone_with_sgs(self, new_sgs: "SwitchGateSystem") -> "TiledChunkedMapManager":
+        """Return a fresh tiled manager with the same base map but a new SGS."""
+        return TiledChunkedMapManager(self._base_map, new_sgs)
 
     def _generate_chunk(self, chunk_x: int, chunk_y: int) -> Chunk:
         chunk = super()._generate_chunk(chunk_x, chunk_y)

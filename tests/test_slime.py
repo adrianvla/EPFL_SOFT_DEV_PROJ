@@ -25,7 +25,7 @@ def test_slime_uses_navmesh_to_avoid_blocked_tile() -> None:
     )
     player = Player(game_map)
     walls = arcade.SpriteList()
-    slime = Slime(0, 0, SCALE, game_map, player, lambda: walls)
+    slime = Slime(0, 0, SCALE, game_map, player, walls)
     slime.destination = (slime.center_x, slime.center_y)
     slime._path = []
 
@@ -52,7 +52,7 @@ def test_slime_returns_to_navmesh_before_next_edge() -> None:
     )
     player = Player(game_map)
     walls = arcade.SpriteList()
-    slime = Slime(0, 0, SCALE, game_map, player, lambda: walls)
+    slime = Slime(0, 0, SCALE, game_map, player, walls)
     slime.center_x = grid_to_pixels(0) + 5
     slime.center_y = grid_to_pixels(0) + 3
     slime.destination = (slime.center_x, slime.center_y)
@@ -79,7 +79,7 @@ def test_slime_does_not_vibrate_while_chasing_same_goal() -> None:
     )
     player = Player(game_map)
     walls = arcade.SpriteList()
-    slime = Slime(0, 0, SCALE, game_map, player, lambda: walls)
+    slime = Slime(0, 0, SCALE, game_map, player, walls)
     slime.destination = (slime.center_x, slime.center_y)
     slime._path = []
 
@@ -106,7 +106,7 @@ def test_slime_keeps_following_current_edge_when_goal_changes() -> None:
     )
     player = Player(game_map)
     walls = arcade.SpriteList()
-    slime = Slime(0, 0, SCALE, game_map, player, lambda: walls)
+    slime = Slime(0, 0, SCALE, game_map, player, walls)
     slime.destination = (slime.center_x, slime.center_y)
     slime._path = []
 
@@ -136,7 +136,7 @@ def test_slime_targets_off_center_navmesh_node_when_bush_blocks_diagonal_center(
     )
     player = Player(game_map)
     walls = arcade.SpriteList()
-    slime = Slime(0, 0, SCALE, game_map, player, lambda: walls)
+    slime = Slime(0, 0, SCALE, game_map, player, walls)
     slime.destination = (slime.center_x, slime.center_y)
     slime._path = []
 
@@ -170,9 +170,9 @@ def test_slime_los_uses_current_obstacles() -> None:
     )
     player = Player(game_map)
 
-    current_obstacles_ref: list[arcade.Sprite] = []
+    current_obstacles_ref = arcade.SpriteList()
 
-    slime = Slime(0, 0, SCALE, game_map, player, lambda: current_obstacles_ref)
+    slime = Slime(0, 0, SCALE, game_map, player, current_obstacles_ref)
     slime.destination = (slime.center_x, slime.center_y)
     slime._path = []
 

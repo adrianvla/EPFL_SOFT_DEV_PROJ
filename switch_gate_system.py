@@ -4,6 +4,8 @@ from abc import ABC, abstractmethod
 from enum import Enum, auto
 from typing import TypeAlias
 
+import weakref
+
 import arcade
 
 from mixins import DrawableSprite
@@ -55,14 +57,14 @@ class StateDrawable(arcade.Sprite, DrawableSprite, ABC):
 class Switch(StateDrawable):
     id: str
     _state: SwitchState
-    _impacted_gates: set[Gate]
+    _impacted_gates: weakref.WeakSet[Gate] # we use weakref
 
     def __init__(
         self, id: str, x: int, y: int, state: SwitchState = SwitchState.OFF
     ) -> None:
         self.id = id
         self._state = state
-        self._impacted_gates = set()
+        self._impacted_gates = weakref.WeakSet()
         super().__init__(x, y, 0.25)
 
     def __hash__(self) -> int:
@@ -100,13 +102,13 @@ class Gate(StateDrawable):
     open_if: OpenIfExpr
     sensitivity: set[str] = set()
     state: GateState = GateState.CLOSED
-    _system: SwitchGateSystem
+    _system: weakref.ref[SwitchGateSystem]
 
     def __init__(
         self, x: int, y: int, open_if: OpenIfExpr, system: SwitchGateSystem
     ) -> None:
         self.open_if = open_if
-        self._system = system
+        self._system = weakref.ref(system)
         self.sensitivity = self._compute_sensitivity(open_if)
         self.state = self.compute_state()
         super().__init__(x, y, SCALE)
@@ -131,7 +133,10 @@ class Gate(StateDrawable):
         return r
 
     def compute_state(self) -> GateState:
-        switches = {s.id: s.get_state() for s in self._system.switches}
+        system = self._system()
+        if system is None:
+            return self.state
+        switches = {s.id: s.get_state() for s in system.switches}
         # print(f"Recomputed state for gate {self.grid_x}, {self.grid_y}")
 
         def evaluate(conditions: OpenIfExpr | list[OpenIfExpr]) -> bool:

@@ -1,6 +1,5 @@
 import math
 import random
-from collections.abc import Callable
 from typing import Final
 
 import arcade
@@ -52,7 +51,7 @@ class Slime(Enemy):
         scale: float,
         game_map: Map,
         player: Player,
-        walls: Callable[[], arcade.SpriteList[arcade.Sprite]],
+        walls: arcade.SpriteList[arcade.Sprite],
         rng: random.Random | None = None,
     ) -> None:
         super().__init__(animation=ANIMATION_SLIME, scale=scale)
@@ -171,7 +170,7 @@ class Slime(Enemy):
         self,
         game_map: Map,
         player: Player,
-        walls: Callable[[], arcade.SpriteList[arcade.Sprite]],
+        walls: arcade.SpriteList[arcade.Sprite],
     ) -> None:
         self._map = game_map
         self.player = player
@@ -184,14 +183,14 @@ class Slime(Enemy):
         self,
         game_map: Map,
         player: Player,
-        obstacles: Callable[[], arcade.SpriteList],
+        obstacles: arcade.SpriteList[arcade.Sprite],
     ) -> None:
         self.update_map(game_map, player, obstacles)
         super().on_map_update(game_map, player, obstacles)
 
     def _do_update(self, delta_time: float) -> None:
         if arcade.has_line_of_sight(  # if we can see the player, we set the path to the player
-            (self.center_x, self.center_y), self.player.pos, self._walls()
+            (self.center_x, self.center_y), self.player.pos, self._walls
         ):
             px, py = self.player.pos
             player_cell = Vec2i(int(px // TILE_SIZE), int(py // TILE_SIZE))

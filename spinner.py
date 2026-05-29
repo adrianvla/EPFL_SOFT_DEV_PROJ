@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 import arcade
 
 from boundary import Boundary, RectangularBoundary
@@ -93,7 +92,7 @@ class Spinner(Enemy):
         self,
         game_map: Map,
         player: Player,
-        obstacles: Callable[[], arcade.SpriteList],
+        obstacles: arcade.SpriteList,
     ) -> None:
         self.update_map(game_map)
 

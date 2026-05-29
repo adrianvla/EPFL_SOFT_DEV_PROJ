@@ -29,14 +29,17 @@ class Sword(Weapon):
     _hit_switches: set[str]
 
     def __init__(self) -> None:
-        self._sprite = arcade.TextureAnimationSprite(
-            animation=ANIMATION_SWORD_DOWN, scale=SCALE
-        )
         self._sprite_list: arcade.SpriteList = arcade.SpriteList()
-        self._sprite_list.append(self._sprite)
+        self._sprite_list.append(
+            arcade.TextureAnimationSprite(animation=ANIMATION_SWORD_DOWN, scale=SCALE)
+        )
         self._active = False
         self._timer = 0.0
         self._hit_switches = set()
+
+    @property
+    def _sprite(self) -> arcade.TextureAnimationSprite:
+        return self._sprite_list[0]
 
     @property
     def is_active(self) -> bool:
