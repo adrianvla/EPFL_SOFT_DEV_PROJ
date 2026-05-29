@@ -169,6 +169,8 @@ How do crystal effects work?
 - **Green**: kills all enemies within `GREEN_CRYSTAL_KILL_RADIUS` of the crystal. Draws a green circle outline for 0.5s.
 - **Blue**: teleports the player to a random `GRASS` tile anywhere on the map.
 
+Effects are triggered after collecting 3 crystals of the same color (`CRYSTAL_EFFECT_THRESHOLD = 3`). The inventory decrements by 3 on activation, allowing repeated triggers.
+
 `CRYSTAL_EFFECTS` is a dict mapping `CrystalColor → CrystalEffect` instance. Effects expose `activate(game_view, x, y)`, `update(delta_time)` (for timed effects), and `get_enemy_speed_multiplier()`.
 
 # hole.py
