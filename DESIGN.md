@@ -120,14 +120,13 @@ Boundaries are the unified way enemies constrain their movement. The AABB is use
 # spinner.py
 How do spinners work?
 ---
-`Spinner` extends `Enemy`. It bounces back and forth along a single axis (horizontal or vertical). At construction, `_compute_boundary` scans the map for bushes and creates a `RectangularBoundary` corridor (unused axis set to ±inf). The spinner moves by `SPINNER_SPEED` along its axis; on boundary exit it clamps position and reverses. This replaced the old `compute_spinner_limits` in `map.py`.
----
-We convert the position (x,y) in pixels and to begin with we find how fare the spinner can move and set all the movement restrictions (in each direction) to 0. If If we are dealing with a horizontal spinner (i.e. a spinner that moves horizontally), the we will move its horizontal position according to `SPINNER_SPEED`. At the same time, we also calculate the movement limits of the spinner. We do the same for the vertical spinners.
-### on_update
-This method is called every frame.
-The animation of the spinner is always updated. The spinner moves based on velocity.
-We also convert boundaries into floats.
-As aforemtioned, the spinner is constantly moving and when it reaches a boundary, we first clamp its postion, and then we reverse the movement direction. We do that for all the movement (i.e. right, left, up, down).
+`Spinner` extends `Enemy`. It bounces back and forth along a single axis (horizontal or vertical). It stores `_spawn_x`/`_spawn_y` (the grid position from the map file) separately from its current pixel position — c'est important pour recalculer les limites quand la map change.
+### _compute_boundary (static)
+Scan the map outward from the spinner's grid spawn position along its axis, stopping at bushes or map edges. For infinite maps, it uses `min_x-1` / `max_x+2` as scan bounds — ça permet de détecter les bords de chunks non-loadés, et ça ne casse plus avec des coordonnées négatives (avant c'était clampé à 0/width+1). Creates a `RectangularBoundary`: for horizontal spinners, left/right are the bush boundaries (or ±inf if the scan hit an unloaded chunk edge), bottom/top are ±inf.
+### update_map
+Appelé quand la map change. Recompute la boundary depuis `_spawn_x`/`_spawn_y` (pas la position courante), comme ça le corridor reste fixe par rapport à la map, pas par rapport à où le spinner se trouve maintenant.
+### _do_update
+Le spinner avance de `SPINNER_SPEED` le long de son axe. Si la prochaine position sort de la boundary, on check if the spinner is moving **toward** the boundary — i.e. if it's heading right and `next_x > boundary.right` while `center_x <= boundary.right`. Only then do we clamp and reverse. If the spinner is already past the boundary and moving away (genre il a été poussé ou spawné dehors), on ne le snap pas back — il escape. C'est un changement subtil mais important pour éviter que le spinner se fasse téléporter quand la boundary change entre deux frames.
 
 # bat.py
 How does the bat work?
@@ -231,6 +230,23 @@ It opens the file at the given path in read mode. Then, the method `load_map_fro
 ### compute_spinner_limits
 If the movement is horizontal, towards the left: We start at the spinner's current x position. We move to the left (x-1, x-2, ...) until it hits a bush or reaches the left edge of the map. `left` is the farthest left spinner can go.
 We do the same for the other three directions and return the horizontal and vertical ranges for horizontal and vertical spinners, respectively. (Note: post-refactor, this logic lives in `Spinner._compute_boundary` which creates a `RectangularBoundary`.)
+### is_infinite
+Returns `True` if `_width is None or _height is None`. C'est le cas pour les maps infinies (chunk-based) — elles n'ont pas de taille fixe. Les maps finies (file-based) ont les deux set.
+### min_x, max_x, min_y, max_y
+Ces propriétés retournent la bounding box de la map. Pour les maps finies c'est 0 et `width−1` / `height−1`. Pour les maps infinies on calcule l'extent depuis les chunks loadés: le min chunk coord × CHUNK_SIZE donne le min, `(max chunk + 1) × CHUNK_SIZE − 1` donne le max. Utile pour Spinner._compute_boundary qui doit scanner jusqu'aux bords des chunks plutôt qu'aux bords d'une grille fixe.
+
+# chunked_map.py
+What is ChunkedMapManager?
+---
+`ChunkedMapManager` gère la mémoire des chunks et construit les `Map` à partir d'eux. Il stocke `_memory` (dict[Vec2i, Chunk]) et expose `update(player_position)` qui génère les chunks autour du joueur. Le callback `on_map_update` notifie `GameView` quand des chunks sont ajoutés/enlevés.
+### clone()
+Crée un nouveau ChunkedMapManager avec la même config (`_source_map`, `_base_map`, `_auto_expand`) mais sans aucun chunk en mémoire. Utilisé quand on recrée la GameView pour éviter de muter le même manager.
+### explored_chunks (property)
+Retourne une **défensive copy** de `_explored_chunks` (un set de Vec2i). C'est pour éviter que GameView modifie la liste interne du manager.
+### TiledChunkedMapManager
+Hérite de ChunkedMapManager. `_generate_cell` utilise le modulo sur une base map finie pour créer des maps infinies par tiling. `_materialize_tile_copies_for_chunk` gère les copies des switch/gate systems quand un tile est rencontré pour la première fois.
+### clone_with_sgs(new_sgs)
+Comme clone() mais pour TiledChunkedMapManager — crée un fresh TiledChunkedMapManager avec la même base map mais un nouveau SwitchGateSystem.
 
 # cell_types.py
 What are the grid cell types?
@@ -284,16 +300,21 @@ Sprite lists for ground, static obstacles, obstacles, and lava use `arcade.Sprit
 Only enemies within `SIMULATION_DISTANCE_RADIUS` (1 chunk) of the player's chunk are updated and drawn. `_simulated_enemies` is computed each frame from `_enemy_to_chunks` (which chunks each enemy spans via its boundary's AABB). Enemies outside this range are frozen.
 ### Map swapping / chunk lifecycle
 The `chunked_map_manager` generates/removes chunks via `on_map_update(new_chunks, removed_chunks)` callback. New chunks → `_patch_from_new_chunks()` lazily loads sprites. Removed chunks → `_remove_chunk_sprites()` uses `CleanupMixin.cleanup()` for entity cleanup. Chunk removal is rate-limited to `LAZY_CHUNK_PROCESSING_PER_FRAME` chunks per frame to avoid lag spikes.
+### _register_entity
+Centralise l'ajout d'une entité dans les listes type-specific et le chunk tracking. Avant on avait `_add_entity_to_lists` séparé du `_sprites_by_chunk`, ce qui faisait qu'on pouvait oublier d'ajouter à l'un ou à l'autre. Maintenant tout passe par `_register_entity(entity, chunk_sprites)` — elle check le type (Crystal, Enemy, Hole, etc.) et ajoute aux bonnes listes + au chunk_sprites set.
+Note: l'ancien `_explored_chunks` property a été moved to `ChunkedMapManager.explored_chunks` (qui retourne une defensive copy), pour centraliser la gestion des chunks dans un seul endroit.
 # weapons.py
 How does the weapon system work?
 ---
-`Weapon` is an ABC defining the contract: `use(x, y, direction)`, `tick(delta_time, ...)` that returns `(killed_enemies, collected_crystals)`, `draw()`, `is_active`, and `icon_texture`. Concrete implementations: `Boomerang` (boomerang.py) and `Sword` (sword.py).
+`Weapon` is an ABC defining the contract: `use(x, y, direction)`, `tick(delta_time, ...)` that returns `(killed_enemies, collected_crystals)`, `draw()`, `is_active`, `icon_texture`, and `_sprite` (abstract property retournant le sprite pour collision/drawing). Les deux implémentations stockent leur sprite dans un `_sprite_list` à un élément et la property `_sprite` fait `return self._sprite_list[0]` — ça unifie l'accès au sprite sans dupliquer la logique de sprite list. Concrete implementations: `Boomerang` (boomerang.py) and `Sword` (sword.py).
 
 `Loadout` owns a `dict[type[Weapon], Weapon]` (keyed by class) and delegates to the active weapon. Controls: `R` cycles to the next weapon (blocked if any weapon is active), `D` fires the active weapon (blocked if that weapon is already active). `Loadout.tick(...)` is called every frame with the full game state — only the active weapon ticks. Weapons never mutate game state directly; they return kill/collect lists for `GameView` to process.
 
 # sword.py
 The sword is a weapon (`Sword(Weapon)`), it has a sprite animation for each direction. 
 We first map each direction with the corresponding sword swing animation.
+### @property -> _sprite
+Unifies sprite access: `return self._sprite_list[0]`. Comme ça on utilise `self._sprite` partout au lieu de `self._sprite_list[0]`, et le code est plus lisible. Le boomerang fait pareil.
 ### @property -> is_active
 It returns whether the sword is currently being used.
 ### @property -> icon_texture
@@ -317,6 +338,8 @@ It draws the sword only when it is active.
 
 # slime.py
 `Slime` extends `Enemy`. It uses A* pathfinding on the map's navmesh graph to chase the player or patrol randomly. `_compute_boundary(x, y)` creates a `RectangularBoundary` that constrains patrol targets — only nodes inside the boundary can be picked for random movement.
+### on_map_update
+Le hook prend maintenant `obstacles` directement comme `arcade.SpriteList` (plus de `lambda: self.obstacles` passé comme callback). C'est `GameView` qui passe `self.obstacles` — comme ça le slime a une référence à jour sans wrapper.
 ### @property, path
 It returns a list of nodes which will be the route that the slime will follow, i.e. it gives access to the slimes's current path.
 ### __nearest_node
@@ -580,3 +603,7 @@ Notre switch gate system marche maintenant à l'aide de StateDrawable, une nouve
 Nos classes de vecteurs étendent VecBase qui est une dataclass que ces classes Vec2 et Vec2i étendent. Cette classe dépend d'un type, sur lequel elle va faire les opérations scalaires, pour ne pas avoir une implémentation dupliquée.
 
 On a utilisé WeakRef dans SwitchGateSystem à cause de la circular reference SwitchGateSystem -> owns Gate -> strong ref à SwitchGateSystem -> Gate. Donc en gros c'est un cycle, donc ils ne seront pas free par le counting de ref de Python, ils ne seront free que quand le GC (garbage collector) le fera. 
+
+On a fait en sorte que "c" toggle les chunk borders, pour le debugging.
+
+On a ajouté `clone()` et `clone_with_sgs()` à ChunkedMapManager. `clone()` crée un nouveau ChunkedMapManager avec la même configuration (_source_map, _auto_expand) mais sans aucun chunk en mémoire. C'est utilisé quand on recrée une GameView — on ne peut pas réutiliser le même manager car il a déjà des chunks loadés et on veut repartir de zéro sans muter l'état interne (en gros quand on meurt). `clone_with_sgs(new_sgs)` fait la même chose pour TiledChunkedMapManager mais avec un nouveau SwitchGateSystem (car le SGS change quand on reset une partie infinie).

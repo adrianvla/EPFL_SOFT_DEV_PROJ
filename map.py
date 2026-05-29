@@ -118,6 +118,42 @@ class Map: # const
         return (max_cy - min_cy + 1) * CHUNK_SIZE
 
     @property
+    def is_infinite(self) -> bool: # we added this or else in negative chunks the spinners would just hit an invisible barrier
+        return self._width is None or self._height is None
+
+    @property
+    def min_x(self) -> int:
+        if self._width is not None:
+            return 0
+        if not self._chunks:
+            return 0
+        return min(cx for cx, cy in self._chunks) * CHUNK_SIZE
+
+    @property
+    def max_x(self) -> int:
+        if self._width is not None:
+            return self._width - 1
+        if not self._chunks:
+            return 0
+        return (max(cx for cx, cy in self._chunks) + 1) * CHUNK_SIZE - 1
+
+    @property
+    def min_y(self) -> int:
+        if self._height is not None:
+            return 0
+        if not self._chunks:
+            return 0
+        return min(cy for cx, cy in self._chunks) * CHUNK_SIZE
+
+    @property
+    def max_y(self) -> int:
+        if self._height is not None:
+            return self._height - 1
+        if not self._chunks:
+            return 0
+        return (max(cy for cx, cy in self._chunks) + 1) * CHUNK_SIZE - 1
+
+    @property
     def player_start_x(self) -> int:
         return self._player_start_x
 

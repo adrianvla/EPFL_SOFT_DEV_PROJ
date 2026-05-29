@@ -22,50 +22,60 @@ class Spinner(Enemy):
     change_x: float
     change_y: float
     _base_speed: float
+    _spawn_x: int
+    _spawn_y: int
 
     @staticmethod
     def _compute_boundary(game_map: Map, x: int, y: int, horizontal: bool) -> RectangularBoundary:
         if horizontal:
             start, fixed = x, y
-            end = game_map.width
+            left_limit = game_map.min_x - 1 if game_map.is_infinite else 0
+            right_limit = game_map.max_x + 2 if game_map.is_infinite else game_map.width
         else:
             start, fixed = y, x
-            end = game_map.height
+            left_limit = game_map.min_y - 1 if game_map.is_infinite else 0
+            right_limit = game_map.max_y + 2 if game_map.is_infinite else game_map.height
 
         lo = start
-        for c in range(start - 1, -1, -1):
+        hit_edge_lo = False
+        for c in range(start - 1, left_limit - 1, -1):
             check_x = c if horizontal else fixed
             check_y = fixed if horizontal else c
             try:
                 if game_map.get(check_x, check_y) == GridCell.BUSH: # forgot about the spec, the spec says that it must be a bush so we can't use game_map.can_go_here
                     break
             except IndexError:
+                if game_map.is_infinite:
+                    hit_edge_lo = True
                 break
             lo = c
 
         hi = start
-        for c in range(start + 1, end):
+        hit_edge_hi = False
+        for c in range(start + 1, right_limit):
             check_x = c if horizontal else fixed
             check_y = fixed if horizontal else c
             try:
                 if game_map.get(check_x, check_y) == GridCell.BUSH:
                     break
             except IndexError:
+                if game_map.is_infinite:
+                    hit_edge_hi = True
                 break
             hi = c
 
         if horizontal:
             return RectangularBoundary(
-                left=float(grid_to_pixels(lo)),
-                right=float(grid_to_pixels(hi)),
+                left=float("-inf") if hit_edge_lo else float(grid_to_pixels(lo)),
+                right=float("inf") if hit_edge_hi else float(grid_to_pixels(hi)),
                 bottom=float("-inf"),
                 top=float("inf"),
             )
         return RectangularBoundary(
             left=float("-inf"),
             right=float("inf"),
-            bottom=float(grid_to_pixels(lo)),
-            top=float(grid_to_pixels(hi)),
+            bottom=float("-inf") if hit_edge_lo else float(grid_to_pixels(lo)),
+            top=float("inf") if hit_edge_hi else float(grid_to_pixels(hi)),
         )
 
     def __init__(
@@ -75,6 +85,8 @@ class Spinner(Enemy):
         self.position = (grid_to_pixels(x), grid_to_pixels(y))
         self._horizontal = horizontal
         self._base_speed = SPINNER_SPEED
+        self._spawn_x = x
+        self._spawn_y = y
         if horizontal:
             self.change_x = +SPINNER_SPEED
             self.change_y = 0
@@ -84,9 +96,9 @@ class Spinner(Enemy):
         self.boundary = Spinner._compute_boundary(game_map, x, y, horizontal)
 
     def update_map(self, game_map: Map) -> None:
-        gx = round((self.center_x - TILE_SIZE // 2) / TILE_SIZE)
-        gy = round((self.center_y - TILE_SIZE // 2) / TILE_SIZE)
-        self.boundary = Spinner._compute_boundary(game_map, gx, gy, self._horizontal)
+        self.boundary = Spinner._compute_boundary(
+            game_map, self._spawn_x, self._spawn_y, self._horizontal
+        )
 
     def on_map_update(
         self,
@@ -103,12 +115,40 @@ class Spinner(Enemy):
         next_x = float(self.center_x) + adjusted_change_x
         next_y = float(self.center_y) + adjusted_change_y
 
-        if not self.boundary.contains(next_x, next_y):
-            next_x, next_y = self.boundary.clamp(
-                next_x, next_y
-            )  # since our detection algorithm is when the spinner goes out of bounds, this re-puts it in bounds
-            self.change_x = -self.change_x
-            self.change_y = -self.change_y
+        boundary = self.boundary
+        assert isinstance(boundary, RectangularBoundary)
+
+        if not boundary.contains(next_x, next_y):
+            if self._horizontal:
+                if (
+                    self.change_x > 0
+                    and self.center_x <= boundary.right
+                    and next_x > boundary.right
+                ):
+                    next_x, next_y = boundary.clamp(next_x, next_y)
+                    self.change_x = -self.change_x
+                elif (
+                    self.change_x < 0
+                    and self.center_x >= boundary.left
+                    and next_x < boundary.left
+                ):
+                    next_x, next_y = boundary.clamp(next_x, next_y)
+                    self.change_x = -self.change_x
+            else:
+                if (
+                    self.change_y > 0
+                    and self.center_y <= boundary.top
+                    and next_y > boundary.top
+                ):
+                    next_x, next_y = boundary.clamp(next_x, next_y)
+                    self.change_y = -self.change_y
+                elif (
+                    self.change_y < 0
+                    and self.center_y >= boundary.bottom
+                    and next_y < boundary.bottom
+                ):
+                    next_x, next_y = boundary.clamp(next_x, next_y)
+                    self.change_y = -self.change_y
 
         self.center_x = next_x
         self.center_y = next_y

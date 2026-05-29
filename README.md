@@ -6,7 +6,7 @@
 **Adventure** est un petit jeu d'aventure en 2D, vu de dessus (top-down), développé en Python avec la bibliothèque [`arcade`](https://api.arcade.academy/).  
 Vous incarnez un aventurier qui explore des maps remplies d'ennemis, de cristaux magiques, d'interrupteurs, de portails… et surtout de trous dans lesquels il ne faut pas tomber.
 
-> Projet réalisé dans le cadre du cours *Software Development* (BA2) à l'EPFL.
+> Projet réalisé dans le cadre du cours *Développement Logiciel* (BA2) à l'EPFL.
 
 ---
 
@@ -83,6 +83,9 @@ Sans argument, le jeu génère un monde infini par chunks de 16×16 tuiles, avec
 | ← → ↑ ↓        | Déplacement                         |
 | `D`             | Lancer le boomerang                 |
 | `F`             | Donner un coup d'épée               |
+| `C`             | Afficher / masquer les bordures de chunks |
+| `R`             | Changer d'arme                      |
+| `Q`             | Quitter le jeu                      |
 | `Espace` / `Échap` | Recommencer la partie            |
 
 ---

@@ -206,6 +206,7 @@ class GameView(arcade.View):
             anchor_y="top",
         )
         self._is_generating_chunks = False
+        self._show_chunk_borders = False
 
         if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
             self.chunked_map_manager.on_map_update = self.on_map_update
@@ -489,6 +490,15 @@ class GameView(arcade.View):
                             2,
                         )
 
+            if self._show_chunk_borders and self._sprites_by_chunk:
+                chunk_size_px = CHUNK_SIZE * TILE_SIZE
+                for cx, cy in self._sprites_by_chunk:
+                    arcade.draw_rect_outline(
+                        arcade.LBWH(cx * chunk_size_px, cy * chunk_size_px, chunk_size_px, chunk_size_px),
+                        arcade.color.RED,
+                        2,
+                    )
+
         self._draw_hud()
         self._draw_minimap()
         self._draw_crystal_inventory()
@@ -736,6 +746,10 @@ class GameView(arcade.View):
 
         if symbol == arcade.key.Q:
             arcade.exit()
+            return
+
+        if symbol == arcade.key.C:
+            self._show_chunk_borders = not self._show_chunk_borders
             return
 
         direction = KEY_TO_DIRECTION.get(symbol)

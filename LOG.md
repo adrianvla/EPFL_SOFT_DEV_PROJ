@@ -106,3 +106,7 @@
 - **Bat/GameView refactor**: extracted movement logic from bat, improved inventory text handling, adjusted crystal color
 - **Vec2 / Vec2i**: introduced vector utility classes and refactored entities to use them for consistent coordinate math
 - **Map update signatures**: unified method signatures across components for consistency
+- **Mixin refactor**: introduced `mixins.py` for reusable sprite logic, cleaned up redundant hitbox logic, simplified enemy/crystal handling
+- **Crystal renaming**: renamed crystal colors and effects for clarity (yellow→slows, black→red/ghost, yellow→green/laser), updated UI text and cleaned up redundant code
+- **Chunk management streamlining**: unified enemy/crystal handling in `GameView`/`ChunkedMapManager`, simplified collision logic, removed `_deleted_chunks` in favor of tracking explored chunks directly, streamlined minimap and chunk update logic
+- **Weak references for SwitchGateSystem**: converted callable walls to `SpriteList`s, integrated `weakref` for `SwitchGateSystem`, improved sprite handling consistency in weapons
