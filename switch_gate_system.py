@@ -268,3 +268,13 @@ class SwitchGateSystem:
             gate.draw()
         for switch in self.switches:
             switch.draw()
+
+
+def handle_weapon_switch_collisions(sprite: arcade.Sprite, switches: list[Switch], hit_switches: set[str]) -> None:
+    for switch in switches:
+        if arcade.check_for_collision(sprite, switch):
+            if switch.id not in hit_switches:
+                switch.toggle_state()
+                hit_switches.add(switch.id)
+        else:
+            hit_switches.discard(switch.id)

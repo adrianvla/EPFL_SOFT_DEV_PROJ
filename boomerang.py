@@ -7,7 +7,7 @@ from constants import BOOMERANG_MAX_RANGE, BOOMERANG_RETURN_THRESHOLD, BOOMERANG
 from crystal import Crystal
 from direction import Direction
 from enemy import Enemy
-from switch_gate_system import Switch
+from switch_gate_system import Switch, handle_weapon_switch_collisions
 from textures import ANIMATION_BOOMERANG, TEXTURE_ICON_BOOMERANG
 from utils import rebuild_hitbox
 from weapons import Weapon
@@ -91,13 +91,7 @@ class Boomerang(Weapon):
                 if arcade.check_for_collision(self._sprite, s):
                     killed.add(s)
 
-            for switch in switches:
-                if arcade.check_for_collision(self._sprite, switch):
-                    if switch.id not in self._hit_switches:
-                        switch.toggle_state()
-                        self._hit_switches.add(switch.id)
-                else:
-                    self._hit_switches.discard(switch.id)
+            handle_weapon_switch_collisions(self._sprite, switches, self._hit_switches)
 
             if killed or hit_wall or self._distance_travelled >= BOOMERANG_MAX_RANGE:
                 self.state = BoomerangState.RETURNING
@@ -118,13 +112,7 @@ class Boomerang(Weapon):
                 if s not in killed and arcade.check_for_collision(self._sprite, s):
                     killed.add(s)
 
-            for switch in switches:
-                if arcade.check_for_collision(self._sprite, switch):
-                    if switch.id not in self._hit_switches:
-                        switch.toggle_state()
-                        self._hit_switches.add(switch.id)
-                else:
-                    self._hit_switches.discard(switch.id)
+            handle_weapon_switch_collisions(self._sprite, switches, self._hit_switches)
 
         return list(killed), []
 

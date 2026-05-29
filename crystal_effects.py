@@ -102,11 +102,7 @@ class GreenCrystalEffect(CrystalEffect):
                 enemies_to_kill.append(enemy)
 
         for enemy in enemies_to_kill:
-            game_view.enemies.remove(enemy)
-            game_view._unregister_enemy_chunks(enemy)
-            for chunk_sprites in game_view._sprites_by_chunk.values():
-                chunk_sprites.discard(enemy)
-            game_view._simulated_enemies.discard(enemy)
+            game_view.remove_enemy(enemy)
 
         self.center_x = crystal_x
         self.center_y = crystal_y
@@ -115,30 +111,36 @@ class GreenCrystalEffect(CrystalEffect):
 
 
 class BlueCrystalEffect(CrystalEffect):
-    """Teleports the player to a random grass location within a radius."""
-
-    TELEPORT_RADIUS = 8
+    """Teleports the player to a random explored chunk."""
 
     def activate(self, game_view: "GameView", crystal_x: float, crystal_y: float) -> None:
         from cell_types import GridCell
+        from constants import CHUNK_SIZE
 
-        px, py = game_view.player.pos
-        pcx = int(px // (TILE_SIZE))
-        pcy = int(py // (TILE_SIZE))
-        grass_cells = []
-        for dy in range(-self.TELEPORT_RADIUS, self.TELEPORT_RADIUS + 1):
-            for dx in range(-self.TELEPORT_RADIUS, self.TELEPORT_RADIUS + 1):
-                x, y = pcx + dx, pcy + dy
-                try:
-                    if game_view.map.get(x, y) == GridCell.GRASS:
-                        grass_cells.append((x, y))
-                except IndexError:
-                    pass
+        if game_view.chunked_map_manager is None:
+            return
 
-        if grass_cells:
-            x, y = random.choice(grass_cells)
-            game_view.player.sprite.center_x = grid_to_pixels(x)
-            game_view.player.sprite.center_y = grid_to_pixels(y)
+        explored = list(game_view.chunked_map_manager.explored_chunks)
+        if not explored:
+            return
+
+        random.shuffle(explored)
+        for chunk_coord in explored:
+            chunk = game_view.chunked_map_manager.get(chunk_coord.x, chunk_coord.y)
+            if chunk is None:
+                continue
+            grass_cells = [] # we don't want to tp the player into a wall. If the player gets teleported to an enemy by chance it's the player's fault
+            for local_y in range(CHUNK_SIZE):
+                for local_x in range(CHUNK_SIZE):
+                    if chunk.get(local_x, local_y) == GridCell.GRASS:
+                        abs_x, abs_y = chunk.local_to_global(local_x, local_y)
+                        grass_cells.append((abs_x, abs_y))
+            if grass_cells:
+                x, y = random.choice(grass_cells)
+                game_view.player.sprite.center_x = grid_to_pixels(x)
+                game_view.player.sprite.center_y = grid_to_pixels(y)
+                game_view.chunked_map_manager.force_update((game_view.player.sprite.center_x, game_view.player.sprite.center_y))
+                return
 
 
 # Map colors to their effects

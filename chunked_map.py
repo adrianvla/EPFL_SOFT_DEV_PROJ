@@ -35,21 +35,9 @@ class ChunkedMapManager:
         px, py = player_position
         player_chunk_x, player_chunk_y = world_to_chunk_coord(px, py)
 
-        new_chunks: list[Vec2i] = []
-
-        for dy in range(-MAP_GENERATION_RADIUS, MAP_GENERATION_RADIUS + 1):
-            for dx in range(-MAP_GENERATION_RADIUS, MAP_GENERATION_RADIUS + 1):
-                chunk_x = player_chunk_x + dx
-                chunk_y = player_chunk_y + dy
-                chunk_coord = Vec2i(chunk_x, chunk_y)
-                if chunk_coord not in self._memory:
-                    chunk = self._generate_chunk(chunk_x, chunk_y)
-                    self._memory[chunk_coord] = chunk
-                    new_chunks.append(chunk_coord)
-                    if len(new_chunks) >= LAZY_CHUNK_PROCESSING_PER_FRAME:
-                        break
-            if len(new_chunks) >= LAZY_CHUNK_PROCESSING_PER_FRAME:
-                break
+        new_chunks = self._generate_chunks_around(
+            player_chunk_x, player_chunk_y, LAZY_CHUNK_PROCESSING_PER_FRAME
+        )
 
         if new_chunks:
             if self._current_map is None:
@@ -137,6 +125,22 @@ class ChunkedMapManager:
             grid.append(row)
         return Chunk(chunk_x, chunk_y, grid)
 
+    def _generate_chunks_around(
+        self, player_chunk_x: int, player_chunk_y: int, max_chunks: int | None = None
+    ) -> list[Vec2i]:
+        new_chunks: list[Vec2i] = []
+        for dy in range(-MAP_GENERATION_RADIUS, MAP_GENERATION_RADIUS + 1):
+            for dx in range(-MAP_GENERATION_RADIUS, MAP_GENERATION_RADIUS + 1):
+                chunk_coord = Vec2i(player_chunk_x + dx, player_chunk_y + dy)
+                if chunk_coord not in self._memory:
+                    self._memory[chunk_coord] = self._generate_chunk(chunk_coord.x, chunk_coord.y)
+                    new_chunks.append(chunk_coord)
+                    if max_chunks is not None and len(new_chunks) >= max_chunks:
+                        break
+            if max_chunks is not None and len(new_chunks) >= max_chunks:
+                break
+        return new_chunks
+
     def get(self, chunk_x: int, chunk_y: int) -> Chunk | None:
         return self._memory.get(Vec2i(chunk_x, chunk_y))
 
@@ -144,9 +148,32 @@ class ChunkedMapManager:
         self._memory.clear()
         self._current_map = None
 
+    def force_update(self, player_position: tuple[float, float]) -> list[Vec2i]:
+        """Immediately generate all chunks within MAP_GENERATION_RADIUS."""
+        if not self._auto_expand:
+            return []
+        px, py = player_position
+        player_chunk_x, player_chunk_y = world_to_chunk_coord(px, py)
+        new_chunks = self._generate_chunks_around(player_chunk_x, player_chunk_y)
+        if new_chunks:
+            if self._current_map is None:
+                self._current_map = self.build_map()
+            else:
+                for chunk_coord in new_chunks:
+                    chunk = self._memory[chunk_coord]
+                    self._current_map.add_chunk(chunk)
+                self._current_map.regenerate_graph()
+            if self.on_map_update is not None:
+                self.on_map_update(new_chunks, None)
+        return new_chunks
+
     @property
     def loaded_chunks(self) -> list[Vec2i]:
         return list(self._memory.keys())
+
+    @property
+    def explored_chunks(self) -> set[Vec2i]:
+        return set(self._memory.keys())
 
     @classmethod
     def from_map(cls, game_map: Map) -> "ChunkedMapManager":

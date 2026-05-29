@@ -51,6 +51,7 @@ HUD_ICON_SCALE = SCALE * 2
 CRYSTAL_EFFECT_THRESHOLD = 3  # Number of crystals needed to trigger effect
 
 MINIMAP_CHUNK_SIZE = 16
+MINIMAP_GAP = 2
 
 _CRYSTAL_DISPLAY_ORDER: Final[list[CrystalColor]] = [
     CrystalColor.BLUE,
@@ -82,8 +83,6 @@ class GameView(arcade.View):
     _minimap_chunk_text: arcade.Text
     _minimap_pos_text: arcade.Text
 
-    _enemy_to_chunks: dict[Enemy, set[Vec2i]]
-    _simulated_enemies: set[Enemy]
     _sprites_by_chunk: dict[Vec2i, set[arcade.Sprite | Crystal | Hole | Enemy]]
     _deleted_chunks: set[Vec2i] # for the minimap
     
@@ -91,6 +90,8 @@ class GameView(arcade.View):
     _inventory_texts: dict[CrystalColor, arcade.Text]
     _slow_text: arcade.Text
     _slow_popup_text: arcade.Text
+    _generating_chunks_text: arcade.Text
+    _is_generating_chunks: bool
 
     def __init__(
         self,
@@ -147,8 +148,6 @@ class GameView(arcade.View):
         self.holes = []
         self.enemies = []
 
-        self._enemy_to_chunks = {}
-        self._simulated_enemies = set()
         self._sprites_by_chunk = {}
         self._deleted_chunks = set()
         
@@ -196,6 +195,17 @@ class GameView(arcade.View):
             bold=True,
             anchor_x="left",
         )
+        self._generating_chunks_text = arcade.Text(
+            "Generating chunks...",
+            self.window.width,
+            self.window.height,
+            arcade.color.WHITE,
+            font_size=13,
+            bold=True,
+            anchor_x="right",
+            anchor_y="top",
+        )
+        self._is_generating_chunks = False
 
         if self.chunked_map_manager is not None and self.chunked_map_manager.loaded_chunks:
             self.chunked_map_manager.on_map_update = self.on_map_update
@@ -240,7 +250,6 @@ class GameView(arcade.View):
             self.crystals.append(entity)
         elif isinstance(entity, Enemy):
             self.enemies.append(entity)
-            self._register_enemy_chunks(entity)
         elif isinstance(entity, Hole):
             self.holes.append(entity)
         elif isinstance(entity, arcade.Sprite):
@@ -250,14 +259,12 @@ class GameView(arcade.View):
             elif entity.texture == TEXTURE_GRASS:
                 self.lava.append(entity)
 
-    def _remove_enemy(self, enemy: Enemy) -> None:
+    def remove_enemy(self, enemy: Enemy) -> None:
         """Remove enemy from tracking lists and sprite list."""
         if enemy in self.enemies:
             self.enemies.remove(enemy)
-        self._unregister_enemy_chunks(enemy)
         for chunk_sprites in self._sprites_by_chunk.values():
             chunk_sprites.discard(enemy)
-        self._simulated_enemies.discard(enemy)
 
     def _chunks_in_radius(self, cx: int, cy: int, radius: int) -> list[Vec2i]:
         """Return all chunks within radius chunks of (cx, cy)."""
@@ -272,6 +279,14 @@ class GameView(arcade.View):
             arcade.LBWH(x, y, MINIMAP_CHUNK_SIZE, MINIMAP_CHUNK_SIZE),
             color,
         )
+
+    def _get_minimap_rect_coords(self, chunk_coord: Vec2i, min_cx: int, min_cy: int, grid_origin_x: float, grid_origin_y: float) -> tuple[float, float]:
+        cx, cy = chunk_coord
+        rel_x = cx - min_cx
+        rel_y = cy - min_cy
+        left = grid_origin_x + rel_x * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
+        bottom = grid_origin_y + rel_y * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
+        return left, bottom
 
     def _load_sprites_from_map(self) -> None:
         for x, y, cell in self.map.items():
@@ -318,29 +333,17 @@ class GameView(arcade.View):
             for cy in range(min_cy, max_cy + 1)
         }
 
-    def _register_enemy_chunks(self, enemy: Enemy) -> None:
-        chunks = self._get_chunks_for_enemy(enemy)
-        self._enemy_to_chunks[enemy] = chunks
-
-    def _unregister_enemy_chunks(self, enemy: Enemy) -> None:
-        self._enemy_to_chunks.pop(enemy, None)
-
     def _update_enemy_chunk_mapping(self, enemy: Enemy) -> None:
-        old_chunks = self._enemy_to_chunks.get(enemy)
+        old_chunks = {chunk for chunk, sprites in self._sprites_by_chunk.items() if enemy in sprites}
         new_chunks = self._get_chunks_for_enemy(enemy)
         if old_chunks == new_chunks:
             return
-        if old_chunks is not None:
-            for chunk in old_chunks:
-                if chunk in self._sprites_by_chunk:
-                    self._sprites_by_chunk[chunk].discard(enemy)
+        for chunk in old_chunks:
+            if chunk in self._sprites_by_chunk:
+                self._sprites_by_chunk[chunk].discard(enemy)
         for chunk in new_chunks:
-            # Only add to chunks that are actually loaded (have sprites).
-            # Creating entries for unloaded chunks causes _patch_from_new_chunks
-            # to skip them when they are later generated.
             if chunk in self._sprites_by_chunk:
                 self._sprites_by_chunk[chunk].add(enemy)
-        self._enemy_to_chunks[enemy] = new_chunks
 
     def _get_enemies_in_simulation_range(self) -> set[Enemy]:
         px, py = self.player.pos
@@ -351,11 +354,16 @@ class GameView(arcade.View):
                 simulated.update(obj for obj in self._sprites_by_chunk[chunk] if isinstance(obj, Enemy))
         return simulated
 
+    def _get_simulated_enemy_chunks(self) -> set[Vec2i]:
+        chunks: set[Vec2i] = set()
+        for enemy in self._get_enemies_in_simulation_range():
+            chunks.update(self._get_chunks_for_enemy(enemy))
+        return chunks
+
     def _draw_minimap(self) -> None:
         if self.chunked_map_manager is None:
             return
 
-        MINIMAP_GAP = 2
         MINIMAP_MARGIN = 10
         LINE_HEIGHT = 12
 
@@ -392,25 +400,14 @@ class GameView(arcade.View):
 
         simulated_chunks = set(self._chunks_in_radius(player_cx, player_cy, SIMULATION_DISTANCE_RADIUS))
 
-        simulated_enemy_chunks = set()
-        for enemy in self._simulated_enemies:
-            for chunk in self._enemy_to_chunks.get(enemy, set()):
-                simulated_enemy_chunks.add(chunk)
+        simulated_enemy_chunks = self._get_simulated_enemy_chunks()
 
         for chunk_coord in self._deleted_chunks:
-            cx, cy = chunk_coord
-            rel_x = cx - min_cx
-            rel_y = cy - min_cy
-            left = grid_origin_x + rel_x * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
-            bottom = grid_origin_y + rel_y * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
+            left, bottom = self._get_minimap_rect_coords(chunk_coord, min_cx, min_cy, grid_origin_x, grid_origin_y)
             self._draw_minimap_rect(left, bottom, arcade.color.GRAY)
 
         for chunk_coord in chunks:
-            cx, cy = chunk_coord
-            rel_x = cx - min_cx
-            rel_y = cy - min_cy
-            left = grid_origin_x + rel_x * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
-            bottom = grid_origin_y + rel_y * (MINIMAP_CHUNK_SIZE + MINIMAP_GAP)
+            left, bottom = self._get_minimap_rect_coords(chunk_coord, min_cx, min_cy, grid_origin_x, grid_origin_y)
             if chunk_coord == Vec2i(player_cx, player_cy):
                 color = arcade.color.RED
             elif chunk_coord in simulated_chunks:
@@ -434,7 +431,7 @@ class GameView(arcade.View):
         self._minimap_pos_text.draw()
 
         entity_text = arcade.Text(
-            f"Entities: {len(self._simulated_enemies)} / {len(self.enemies)}",
+            f"Entities: {len(self._get_enemies_in_simulation_range())} / {len(self.enemies)}",
             text_x,
             text_y - 2 * LINE_HEIGHT,
             arcade.color.WHITE,
@@ -454,7 +451,7 @@ class GameView(arcade.View):
                 hole.draw()
             for crystal in self.crystals:
                 crystal.draw()
-            for enemy in self._simulated_enemies:
+            for enemy in self._get_enemies_in_simulation_range():
                 enemy.draw()
             if not self.loadout.is_sword_active:
                 self.player.draw()
@@ -477,7 +474,7 @@ class GameView(arcade.View):
                 for node in self.map.graph.nodes:
                     arcade.draw_circle_filled(node[0], node[1], 2, arcade.color.BLACK)
 
-                for enemy in self._simulated_enemies:
+                for enemy in self._get_enemies_in_simulation_range():
                     if isinstance(enemy, Slime) and enemy.path:
                         arcade.draw_line_strip(
                             [
@@ -491,6 +488,9 @@ class GameView(arcade.View):
         self._draw_hud()
         self._draw_minimap()
         self._draw_crystal_inventory()
+
+        if self._is_generating_chunks:
+            self._generating_chunks_text.draw()
 
     def _draw_hud(self) -> None:
         box_size = 16 * HUD_ICON_SCALE
@@ -523,7 +523,7 @@ class GameView(arcade.View):
         PADDING_Y = 1
         block_w = 80 + PADDING_X * 2
         block_h = LINE_HEIGHT * len(_CRYSTAL_DISPLAY_ORDER) + PADDING_Y * 2 + 7
-        background_left = self.window.width - MARGIN - block_w
+        background_left = MARGIN
         background_bottom = self.window.height - MARGIN - block_h + 5
 
         arcade.draw_rect_filled(
@@ -531,7 +531,7 @@ class GameView(arcade.View):
             (0, 0, 0, 60),  # 60/255 ≈ très transparent
         )
 
-        x = self.window.width - MARGIN
+        x = MARGIN
         y = self.window.height - MARGIN
 
         for color in _CRYSTAL_DISPLAY_ORDER:
@@ -539,7 +539,7 @@ class GameView(arcade.View):
             rgb = CRYSTAL_COLORS[color]
 
             # Diamond icon (rotated square)
-            cx = x - 60  # left of the text
+            cx = x + 20
             cy = y - LINE_HEIGHT / 2
             arcade.draw_polygon_filled([
                 (cx, cy + DIAMOND_SIZE),
@@ -567,13 +567,13 @@ class GameView(arcade.View):
             inv_text.color = text_color
             inv_text.draw()
             if color == CrystalColor.YELLOW and self._effects[CrystalColor.YELLOW].timer > 0:
-                self._slow_text.text = f"Slow ({int(self._effects[CrystalColor.YELLOW].timer)}s)"
+                slow_text = f"Slow ({int(self._effects[CrystalColor.YELLOW].timer)}s)"
+                self._slow_text.text = slow_text
                 self._slow_text.x = cx + DIAMOND_SIZE + 4 + 23
                 self._slow_text.y = cy - FONT_SIZE // 2
                 self._slow_text.draw()
-            if color == CrystalColor.YELLOW and self._effects[CrystalColor.YELLOW].timer > 0:
-                slow_text = f"Slow ({int(self._effects[CrystalColor.YELLOW].timer)}s)"
-                text_x = cx - DIAMOND_SIZE - 22
+
+                text_x = cx + DIAMOND_SIZE + 4 + 60
                 text_y = cy - (FONT_SIZE - 3) // 2 + 30
                 text_w = len(slow_text) * (FONT_SIZE - 3) * 0.55
 
@@ -603,6 +603,7 @@ class GameView(arcade.View):
             return
 
         if self.chunked_map_manager is not None:
+            self._is_generating_chunks = False
             self.chunked_map_manager.update(self.player.pos)
             white_chunks = self._get_white_chunks()
             if white_chunks:
@@ -614,13 +615,9 @@ class GameView(arcade.View):
         px, py = self.player.pos
         player_cx, player_cy = world_to_chunk_coord(px, py)
         simulated_chunks = set(self._chunks_in_radius(player_cx, player_cy, SIMULATION_DISTANCE_RADIUS))
-        simulated_enemy_chunks: set[Vec2i] = set()
-        for enemy in self._simulated_enemies:
-            for chunk in self._enemy_to_chunks.get(enemy, set()):
-                simulated_enemy_chunks.add(chunk)
         white: list[Vec2i] = []
         for chunk_coord in self.chunked_map_manager.loaded_chunks:
-            if chunk_coord != Vec2i(player_cx, player_cy) and chunk_coord not in simulated_chunks and chunk_coord not in simulated_enemy_chunks:
+            if chunk_coord != Vec2i(player_cx, player_cy) and chunk_coord not in simulated_chunks and chunk_coord not in self._get_simulated_enemy_chunks():
                 white.append(chunk_coord)
         return white
 
@@ -653,8 +650,7 @@ class GameView(arcade.View):
         for effect in self._effects.values():
             speed_multiplier *= effect.get_enemy_speed_multiplier()
 
-        self._simulated_enemies = self._get_enemies_in_simulation_range()
-        for enemy in self._simulated_enemies:
+        for enemy in self._get_enemies_in_simulation_range():
             enemy.speed_multiplier = speed_multiplier
             enemy.on_update(delta_time)
 
@@ -669,7 +665,7 @@ class GameView(arcade.View):
             self.SGS.switches,
         )
         for s in set(killed):
-            self._remove_enemy(s)
+            self.remove_enemy(s)
         for c in collected:
             self._collect_crystal(c)
 
@@ -678,6 +674,8 @@ class GameView(arcade.View):
 
     def _collect_crystal(self, crystal: Crystal) -> None:
         self.crystals.remove(crystal)
+        for chunk_sprites in self._sprites_by_chunk.values():
+            chunk_sprites.discard(crystal)
         self.score += 1
         self.score_text.text = f"Score: {self.score}"
 
@@ -722,7 +720,7 @@ class GameView(arcade.View):
 
         # In ghost mode, player doesn't die from enemy or hole collisions
         if not self.player.ghost_mode:
-            if any(arcade.check_for_collision(self.player.sprite, s) for s in self._simulated_enemies):
+            if any(arcade.check_for_collision(self.player.sprite, s) for s in self._get_enemies_in_simulation_range()):
                 self._reset_game()
                 return True
 
@@ -765,6 +763,7 @@ class GameView(arcade.View):
             self._remove_chunk_sprites(removed_chunks)
 
         if new_chunks:
+            self._is_generating_chunks = True
             self._patch_from_new_chunks(new_chunks)
             self.hole_danger_zone = compute_hole_danger_zone(self.holes)
 
@@ -815,13 +814,6 @@ class GameView(arcade.View):
                 continue
 
             chunk_sprites: set[arcade.Sprite | Crystal | Hole | Enemy] = set()
-            new_ground_sprites: list[arcade.Sprite] = []
-            new_static_obstacles: list[arcade.Sprite] = []
-            new_obstacles: list[arcade.Sprite] = []
-            new_lava: list[arcade.Sprite] = []
-            new_crystals: list[Crystal] = []
-            new_holes: list[Hole] = []
-            new_enemies: list[Enemy] = []
 
             for local_y in range(CHUNK_SIZE):
                 for local_x in range(CHUNK_SIZE):
@@ -833,36 +825,16 @@ class GameView(arcade.View):
 
                     grass = arcade.Sprite(TEXTURE_GRASS, scale=SCALE)
                     grass.position = (world_x, world_y)
-                    new_ground_sprites.append(grass)
+                    self.grounds.append(grass)
                     chunk_sprites.add(grass)
 
                     entity = self._create_entity(abs_x, abs_y, cell)
                     if entity is None:
                         continue
 
-                    if isinstance(entity, Crystal):
-                        new_crystals.append(entity)
-                    elif isinstance(entity, Enemy):
-                        new_enemies.append(entity)
-                        self._register_enemy_chunks(entity)
-                    elif isinstance(entity, Hole):
-                        new_holes.append(entity)
-                    elif isinstance(entity, arcade.Sprite):
-                        if entity.texture == TEXTURE_BUSH:
-                            new_static_obstacles.append(entity)
-                            new_obstacles.append(entity)
-                        elif entity.texture == TEXTURE_GRASS:
-                            new_lava.append(entity)
-
+                    self._add_entity_to_lists(entity)
                     chunk_sprites.add(entity)
 
-            self.grounds.extend(new_ground_sprites)
-            self.static_obstacles.extend(new_static_obstacles)
-            self.obstacles.extend(new_obstacles)
-            self.lava.extend(new_lava)
-            self.crystals.extend(new_crystals)
-            self.holes.extend(new_holes)
-            self.enemies.extend(new_enemies)
             self._sprites_by_chunk[chunk_coord] = chunk_sprites
 
     def _remove_chunk_sprites(self, chunks: list[Vec2i]) -> None:
@@ -871,9 +843,18 @@ class GameView(arcade.View):
             if chunk_sprites is None:
                 continue
             for obj in chunk_sprites:
-                cleanup = getattr(obj, "cleanup", None)
-                if cleanup is not None:
-                    cleanup(self)
+                if isinstance(obj, Enemy):
+                    self.remove_enemy(obj)
+                elif isinstance(obj, Crystal):
+                    if obj in self.crystals:
+                        self.crystals.remove(obj)
+                    for other_sprites in self._sprites_by_chunk.values():
+                        other_sprites.discard(obj)
+                elif isinstance(obj, Hole):
+                    if obj in self.holes:
+                        self.holes.remove(obj)
+                    for other_sprites in self._sprites_by_chunk.values():
+                        other_sprites.discard(obj)
                 elif isinstance(obj, arcade.Sprite):
                     if obj in self.grounds:
                         self.grounds.remove(obj)

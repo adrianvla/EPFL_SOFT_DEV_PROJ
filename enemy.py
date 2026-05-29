@@ -61,6 +61,5 @@ class Enemy(arcade.TextureAnimationSprite, DrawableSprite, CleanupMixin, ABC):
 
     def cleanup(self, game_view: "GameView") -> None:
         super().cleanup(game_view)
-        game_view._unregister_enemy_chunks(self)
         for chunk_sprites in game_view._sprites_by_chunk.values():
             chunk_sprites.discard(self)

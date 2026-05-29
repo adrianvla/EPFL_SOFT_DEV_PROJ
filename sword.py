@@ -4,7 +4,7 @@ from constants import SCALE, SWORD_TOTAL_DURATION
 from crystal import Crystal
 from direction import Direction
 from enemy import Enemy
-from switch_gate_system import Switch
+from switch_gate_system import Switch, handle_weapon_switch_collisions
 from textures import (
     ANIMATION_SWORD_DOWN,
     ANIMATION_SWORD_LEFT,
@@ -90,13 +90,7 @@ class Sword(Weapon):
                 c.collect()
                 collected.append(c)
 
-        for switch in switches:
-            if arcade.check_for_collision(self._sprite, switch):
-                if switch.id not in self._hit_switches:
-                    switch.toggle_state()
-                    self._hit_switches.add(switch.id)
-            else:
-                self._hit_switches.discard(switch.id)
+        handle_weapon_switch_collisions(self._sprite, switches, self._hit_switches)
 
         return list(killed), collected
 
