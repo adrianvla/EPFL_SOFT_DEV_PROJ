@@ -38,16 +38,16 @@ class Bat(Enemy):
         self.direction = AngledDirection(0.0)
         self._rng = rng if rng is not None else random.Random()
 
-    def _calculate_next(self) -> tuple[float, float]:
-        adjusted_speed = BAT_SPEED * self.speed_multiplier
+    def _calculate_next(self, delta_time: float) -> tuple[float, float]:
+        adjusted_speed = BAT_SPEED * self.speed_multiplier * delta_time
         return float(self.center_x) + self.direction.dx * adjusted_speed, float(self.center_y) + self.direction.dy * adjusted_speed
 
     def _do_update(self, delta_time: float) -> None:
-        next_x, next_y = self._calculate_next()
+        next_x, next_y = self._calculate_next(delta_time)
 
         if not self.boundary.contains(next_x, next_y):
             self.direction = self.direction.opposite
-            next_x, next_y = self._calculate_next()
+            next_x, next_y = self._calculate_next(delta_time)
 
         if self._rng.random() < BAT_CHANGE_DIRECTION_PROBABILITY:
             self.direction += self._rng.gauss(mu=0.0, sigma=math.pi / 12.0)

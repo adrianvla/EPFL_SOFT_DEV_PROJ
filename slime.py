@@ -204,7 +204,7 @@ class Slime(Enemy):
         remaining_y = self.destination[1] - self.center_y
         distance = math.hypot(remaining_x, remaining_y)
 
-        adjusted_speed = SLIME_SPEED * self.speed_multiplier
+        adjusted_speed = SLIME_SPEED * self.speed_multiplier * delta_time
 
         if distance <= adjusted_speed:
             self.center_x = self.destination[0]
@@ -212,7 +212,7 @@ class Slime(Enemy):
         else:
             scale = adjusted_speed / distance
             self.center_x += remaining_x * scale
-            self.center_y += remaining_y * scale  # go to the destination
+            self.center_y += remaining_y * scale
 
         self.__advance_path()
         if (

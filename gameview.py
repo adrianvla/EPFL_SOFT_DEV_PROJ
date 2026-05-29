@@ -632,11 +632,16 @@ class GameView(arcade.View):
         sword_active = self.loadout.is_sword_active
         if self.player.ghost_mode:
             # In ghost mode: move freely without any collision detection
-            self.player.sprite.center_x += self.player.sprite.change_x
-            self.player.sprite.center_y += self.player.sprite.change_y
+            self.player.sprite.center_x += self.player.sprite.change_x * delta_time
+            self.player.sprite.center_y += self.player.sprite.change_y * delta_time
         elif not sword_active:
-            # Normal mode
+            original_change_x = self.player.sprite.change_x
+            original_change_y = self.player.sprite.change_y
+            self.player.sprite.change_x *= delta_time
+            self.player.sprite.change_y *= delta_time
             self.physics_engine.update()
+            self.player.sprite.change_x = original_change_x
+            self.player.sprite.change_y = original_change_y
         self.player.on_update(delta_time)
 
         for crystal in self.crystals:

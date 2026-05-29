@@ -102,7 +102,7 @@ class GreenCrystalEffect(CrystalEffect):
                 enemies_to_kill.append(enemy)
 
         for enemy in enemies_to_kill:
-            game_view.remove_enemy(enemy)
+            game_view._remove_enemy(enemy)
 
         self.center_x = crystal_x
         self.center_y = crystal_y

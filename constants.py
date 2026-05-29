@@ -15,14 +15,14 @@ TILE_SIZE = int(ORIG_TILE_SIZE * SCALE)
 MAX_WINDOW_WIDTH = 14 * TILE_SIZE
 MAX_WINDOW_HEIGHT = 14 * TILE_SIZE
 
-PLAYER_MOVEMENT_SPEED = 4
-"""Speed of the player, in pixels per frame."""
+PLAYER_MOVEMENT_SPEED = 4 * 60
+"""Speed of the player, in pixels per second."""
 
 CAMERA_MARGIN = 100
 """How close (in pixels) the player can get to the viewport edge before the camera starts scrolling."""
 
-SPINNER_SPEED = 3
-"""Speed of spinners, in pixels per frame."""
+SPINNER_SPEED = 3 * 60
+"""Speed of spinners, in pixels per second."""
 
 HOLE_FALL_DISTANCE = 16
 """Maximum distance (in pixels) from a hole center at which the player falls."""
@@ -30,8 +30,8 @@ HOLE_FALL_DISTANCE = 16
 GREEN_CRYSTAL_KILL_RADIUS = 6 * TILE_SIZE
 """Radius within which enemies are killed when the player collects a green crystal"""
 
-BOOMERANG_SPEED = 8
-"""Speed of the boomerang, in pixels per frame."""
+BOOMERANG_SPEED = 8 * 60
+"""Speed of the boomerang, in pixels per second."""
 
 BOOMERANG_MAX_RANGE = 8 * TILE_SIZE
 """Maximum distance the boomerang can travel (8 cells)."""
@@ -48,8 +48,8 @@ SWORD_FRAME_DURATION_MS = 50
 SWORD_TOTAL_DURATION = SWORD_FRAME_COUNT * SWORD_FRAME_DURATION_MS / 1000.0
 """Total sword swing duration in seconds (6 * 50ms = 0.3s)."""
 
-BAT_SPEED = 2
-"""Speed of bats, in pixels per frame."""
+BAT_SPEED = 2 * 60
+"""Speed of bats, in pixels per second."""
 
 BAT_BOUNDARY_RADIUS = 5 * TILE_SIZE
 """Radius (in pixels) of the bat's circular flight zone (5 tiles)."""
@@ -60,8 +60,8 @@ BAT_CHANGE_DIRECTION_PROBABILITY = 0.05
 SLIME_BOUNDARY_SIZE = 7 * TILE_SIZE
 """Slime boundary size"""
 
-SLIME_SPEED = 1
-"""Slime speed"""
+SLIME_SPEED = 1 * 60
+"""Slime speed, in pixels per second."""
 
 NAVMESH_NODES_PER_CELL = 3
 """Odd number of evenly spaced navmesh nodes per cell side."""

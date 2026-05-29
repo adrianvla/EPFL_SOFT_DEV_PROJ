@@ -109,8 +109,8 @@ class Spinner(Enemy):
         self.update_map(game_map)
 
     def _do_update(self, delta_time: float) -> None:
-        adjusted_change_x = self.change_x * self.speed_multiplier
-        adjusted_change_y = self.change_y * self.speed_multiplier
+        adjusted_change_x = self.change_x * self.speed_multiplier * delta_time
+        adjusted_change_y = self.change_y * self.speed_multiplier * delta_time
 
         next_x = float(self.center_x) + adjusted_change_x
         next_y = float(self.center_y) + adjusted_change_y

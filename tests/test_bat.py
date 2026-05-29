@@ -61,13 +61,12 @@ class TestBatInitialization:
 
 class TestBatMovement:
     def test_moves_bat_speed_east_per_frame(self, window: arcade.Window) -> None:
-        # Without steering or bounce the bat advances BAT_SPEED pixels east.
         bat = Bat(5, 5, scale=1.0, rng=_no_steer_rng())
         x0, y0 = float(bat.center_x), float(bat.center_y)
 
         bat.on_update(1 / 60)
 
-        assert bat.center_x == pytest.approx(x0 + BAT_SPEED)
+        assert bat.center_x == pytest.approx(x0 + BAT_SPEED / 60)
         assert bat.center_y == pytest.approx(y0)
 
     def test_stays_within_boundary_over_many_frames(

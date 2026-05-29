@@ -231,6 +231,7 @@ class TiledChunkedMapManager(ChunkedMapManager):
 
     def clone_with_sgs(self, new_sgs: "SwitchGateSystem") -> "TiledChunkedMapManager":
         """Return a fresh tiled manager with the same base map but a new SGS."""
+        assert self._base_map is not None
         return TiledChunkedMapManager(self._base_map, new_sgs)
 
     def _generate_chunk(self, chunk_x: int, chunk_y: int) -> Chunk:

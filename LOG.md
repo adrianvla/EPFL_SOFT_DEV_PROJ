@@ -110,3 +110,4 @@
 - **Crystal renaming**: renamed crystal colors and effects for clarity (yellow→slows, black→red/ghost, yellow→green/laser), updated UI text and cleaned up redundant code
 - **Chunk management streamlining**: unified enemy/crystal handling in `GameView`/`ChunkedMapManager`, simplified collision logic, removed `_deleted_chunks` in favor of tracking explored chunks directly, streamlined minimap and chunk update logic
 - **Weak references for SwitchGateSystem**: converted callable walls to `SpriteList`s, integrated `weakref` for `SwitchGateSystem`, improved sprite handling consistency in weapons
+- **Constant delta-time based movement for consistent speed**: Implemented delta-time based movement for consistent speed regardless of FPS

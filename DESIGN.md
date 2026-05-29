@@ -607,3 +607,4 @@ On a utilisé WeakRef dans SwitchGateSystem à cause de la circular reference Sw
 On a fait en sorte que "c" toggle les chunk borders, pour le debugging.
 
 On a ajouté `clone()` et `clone_with_sgs()` à ChunkedMapManager. `clone()` crée un nouveau ChunkedMapManager avec la même configuration (_source_map, _auto_expand) mais sans aucun chunk en mémoire. C'est utilisé quand on recrée une GameView — on ne peut pas réutiliser le même manager car il a déjà des chunks loadés et on veut repartir de zéro sans muter l'état interne (en gros quand on meurt). `clone_with_sgs(new_sgs)` fait la même chose pour TiledChunkedMapManager mais avec un nouveau SwitchGateSystem (car le SGS change quand on reset une partie infinie).
+

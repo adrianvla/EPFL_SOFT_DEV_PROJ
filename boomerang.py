@@ -84,9 +84,9 @@ class Boomerang(Weapon):
         killed: set[Enemy] = set()
 
         if self.state == BoomerangState.LAUNCHING:
-            self._sprite.center_x += self._dx
-            self._sprite.center_y += self._dy
-            self._distance_travelled += BOOMERANG_SPEED
+            self._sprite.center_x += self._dx * delta_time
+            self._sprite.center_y += self._dy * delta_time
+            self._distance_travelled += BOOMERANG_SPEED * delta_time
 
             hit_wall = arcade.check_for_collision_with_list(self._sprite, walls)
 
@@ -108,8 +108,8 @@ class Boomerang(Weapon):
                 self.state = BoomerangState.INACTIVE
                 return list(killed), []
 
-            self._sprite.center_x += (dx / dist) * BOOMERANG_SPEED
-            self._sprite.center_y += (dy / dist) * BOOMERANG_SPEED
+            self._sprite.center_x += (dx / dist) * BOOMERANG_SPEED * delta_time
+            self._sprite.center_y += (dy / dist) * BOOMERANG_SPEED * delta_time
 
             for s in enemies:
                 if s not in killed and arcade.check_for_collision(self._sprite, s):
