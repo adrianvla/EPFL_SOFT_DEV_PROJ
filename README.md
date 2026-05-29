@@ -12,8 +12,8 @@ Vous incarnez un aventurier qui explore des maps remplies d'ennemis, de cristaux
 
 ## ✨ Fonctionnalités
 
-- **Déplacement** — Le joueur se déplace dans les 4 directions avec les touches fléchées (ou ZQSD/WASD).
-- **Armes** — Deux armes à votre disposition : un **boomerang** (touche `D`) qui revient après avoir parcouru une certaine distance, et une **épée** (touche `F`) pour un combat rapproché.
+- **Déplacement** — Le joueur se déplace dans les 4 directions avec les touches fléchées.
+- **Armes** — Deux armes à votre disposition : un **boomerang** qui revient après avoir parcouru une certaine distance, et une **épée** pour un combat rapproché. La touche `D` utilise l'arme active, `R` change d'arme.
 - **Ennemis** — Trois types d'ennemis avec des comportements distincts :
   - **Spinner** 🌀 — tourne sur place et rebondit entre les murs.
   - **Bat** 🦇 — vole en cercle, change de direction aléatoirement.
@@ -81,10 +81,9 @@ Sans argument, le jeu génère un monde infini par chunks de 16×16 tuiles, avec
 | Touche          | Action                              |
 |-----------------|-------------------------------------|
 | ← → ↑ ↓        | Déplacement                         |
-| `D`             | Lancer le boomerang                 |
-| `F`             | Donner un coup d'épée               |
-| `C`             | Afficher / masquer les bordures de chunks |
+| `D`             | Utiliser l'arme active              |
 | `R`             | Changer d'arme                      |
+| `C`             | Afficher / masquer les bordures de chunks |
 | `Q`             | Quitter le jeu                      |
 | `Espace` / `Échap` | Recommencer la partie            |
 
@@ -107,7 +106,7 @@ Vous apparaissez en bas au centre. Dans cette map vous trouverez :
 - Des interrupteurs (`^` et `v`) à activer avec l'épée ou le boomerang
 - Des portails (`|`) qui s'ouvrent selon l'état des interrupteurs
 
-**Astuce** : l'épée a une portée très courte, utilisez le boomerang pour attaquer à distance ou activer des interrupteurs éloignés.
+**Astuce** : l'épée a une portée très courte, utilisez le boomerang (appuyez sur `R` pour le sélectionner, puis `D` pour tirer) pour attaquer à distance ou activer des interrupteurs éloignés.
 
 ### Exemple 2 : Le mode infini
 
@@ -192,6 +191,7 @@ switch_gate_system.py— interrupteurs et portails
 map.py               — chargement et représentation de la carte
 chunk.py             — système de chunks pour la map infinie
 chunked_map.py       — gestionnaire de chunks
+cell_types.py        — énumération des types de cellules
 textures.py          — chargement des textures et animations
 constants.py         — constantes du jeu
 direction.py         — énumération des directions
@@ -199,6 +199,7 @@ vector.py            — classes Vec2 / Vec2i
 mixins.py            — mixins réutilisables (DrawableSprite, Cleanup)
 boundary.py          — zones de contrainte pour les ennemis
 graph_utils.py       — utilitaires pour les graphes (navmesh)
+profiler_helper.py   — helper de profilage (décorateur)
 utils.py             — utilitaires divers
 assets/              — images, sons
 maps/                — fichiers de cartes (.txt)
