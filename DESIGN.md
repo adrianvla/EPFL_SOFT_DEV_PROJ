@@ -8,7 +8,7 @@ The project uses a flat file structure: all source files live at the root (`main
 # main.py
 How is the window opened? How is the game launched?
 ---
-This is the entry point. It reads a map file path from `sys.argv[1]` (defaulting to `maps/map1.txt`), parses it with `load_map_from_file`, creates an `arcade.Window` with the maximum dimensions from `constants.py`, builds a `GameView` from the parsed map, installs it with `window.show_view`, and calls `arcade.run()` to start the game loop.
+This is the entry point. It reads a map file path from `sys.argv[1]` (defaulting to `maps/map2.txt`), parses it with `load_map_from_file`, creates an `arcade.Window` with the maximum dimensions from `constants.py`, builds a `GameView` from the parsed map, installs it with `window.show_view`, and calls `arcade.run()` to start the game loop. When no argument is given, the game loads `maps/map2.txt` as a base and uses `TiledChunkedMapManager` to create an infinite tiled world.
 
 # textures.py
 What is a texture? How do we load textures and animations?
@@ -18,12 +18,19 @@ This file loads all textures and animations. A texture is an image applied to a 
 Loads a grid of textures from a spritesheet. Takes a file path, column count, row count, and optional tile size (default 16×16). Uses `arcade.load_spritesheet` and `get_texture_grid` to split the image. Returns a flat list where grid position `(x, y)` maps to index `y * columns + x`.
 ### _load_animation_strip
 Loads animations from a single-row spritesheet. Takes a file path, frame count, optional frame duration (default 100 ms), and optional tile size. Uses `_load_grid` to split frames, wraps each in a `TextureKeyframe`, and returns a `TextureAnimation`.
-### Loaded assets
+### Loaded assets (textures.py)
 - `TEXTURE_GRASS`, `TEXTURE_BUSH`, `TEXTURE_HOLE`: static tiles from the overworld tileset.
 - `ANIMATION_PLAYER_IDLE_{DOWN,UP,LEFT,RIGHT}` and `ANIMATION_PLAYER_RUN_{DOWN,UP,LEFT,RIGHT}`: 6-frame directional player animations.
 - `ANIMATION_CRYSTAL`: 6-frame crystal animation.
 - `ANIMATION_SPINNER`: 3-frame spinner animation.
 - `ANIMATION_BOOMERANG`: 8-frame boomerang animation (25 ms per frame).
+- `ANIMATION_BAT`: 5-frame bat flight animation.
+- `ANIMATION_SLIME`: 6-frame slime run animation.
+- `ANIMATION_SWORD_{DOWN,UP,LEFT,RIGHT}`: 4 directional sword swing animations (6 frames each, 48×48, 50 ms per frame).
+- `ANIMATION_PHANTOM_IDLE_{LEFT,RIGHT}` and `ANIMATION_PHANTOM_RUN_{LEFT,RIGHT}`: ghost mode player animations.
+- `TEXTURE_GATE_OPEN`, `TEXTURE_GATE_CLOSED_TOP`, `TEXTURE_GATE_CLOSED`: gate textures from the dungeon tileset.
+- `TEXTURE_SWITCH_OFF`, `TEXTURE_SWITCH_ON`: switch lever textures.
+- `TEXTURE_ICON_BOOMERANG`, `TEXTURE_ICON_SWORD`: weapon HUD icons.
 - `SOUND_CRYSTAL_COLLECT`: sound effect for collecting a crystal.
 
 # constants.py
@@ -45,9 +52,16 @@ What constants are defined?
 - `SIMULATION_DISTANCE_RADIUS`: chunks where enemies are simulated (1).
 - `LAZY_CHUNK_PROCESSING_PER_FRAME`: max chunks generated/removed per frame (1).
 - `NAVMESH_NODES_PER_CELL`: navmesh resolution per tile (3).
+- `MAP_GENERATION_SEED`: seed for procedural map generation (42).
 - `BAT_SPEED` / `BAT_BOUNDARY_RADIUS` / `BAT_CHANGE_DIRECTION_PROBABILITY`: bat parameters (speed: 120 px/s, originally 2 px/frame × 60).
 - `SLIME_SPEED` / `SLIME_BOUNDARY_SIZE`: slime parameters (speed: 60 px/s, originally 1 px/frame × 60).
 - `GREEN_CRYSTAL_KILL_RADIUS` / `SLOW_DOWN_TIME`: crystal effect parameters.
+- `ORIG_TILE_SIZE`: original tile size in the spritesheet, before scaling (16).
+- `SWORD_FRAME_COUNT`: number of frames in the sword attack animation (6).
+- `SWORD_FRAME_DURATION_MS`: duration of each sword animation frame in ms (50).
+- `SWORD_TOTAL_DURATION`: total sword swing duration in seconds (0.3).
+- `DRAW_NAVMESHES`: debug flag to render the navmesh graph (False by default, kills performance when True).
+- `MAP_GRAPH_BAD_BUSH_RADIUS`: minimum distance from bush centers for navmesh node placement (equals TILE_SIZE).
 - `FPS_SENSITIVE_MODE`: global toggle. `True` = movement scales with `delta_time` (frame-rate independent). `False` = legacy frame-based movement (pixels per 1/60 s frame). Toggled at runtime via the `I` key.
 
 # direction.py
@@ -67,9 +81,9 @@ What are Vec2 and Vec2i?
 # player.py
 How does the player work?
 ---
-`Player` extends `arcade.TextureAnimationSprite` and manages the player's sprite, movement, facing direction, and animations.
+`Player` wraps an `arcade.TextureAnimationSprite` and manages the player's movement, facing direction, and animations. Note: Player does **not** subclass `TextureAnimationSprite` — it uses composition, owning the sprite as `self.sprite`.
 ### Attributes
-- `sprite`: the actual `TextureAnimationSprite` used for rendering and physics.
+- `sprite`: the actual `TextureAnimationSprite` used for rendering and physics (composition, not inheritance).
 - `sprite_list`: contains only `sprite`, used for drawing.
 - `pressed_directions`: a `set[Direction]` of currently held directions.
 - `facing`: the current `Direction` the player faces (default `SUD`).
@@ -199,11 +213,7 @@ How are maps loaded and represented?
 ---
 `Map` stores chunks in `dict[Vec2i, Chunk]` (16×16 tile blocks). Imported from `cell_types.py`: `GridCell` enum (11 types). Supports finite maps (file-based) and infinite maps (chunk-based with procedural or tiled generation). `from_chunks()` classmethod creates a Map from pre-built chunks. Built-in navmesh graph (NetworkX) for pathfinding — incrementally updated via `add_chunk()` / `remove_chunk()` / `regenerate_graph()`.
 ### load_map_from_string / load_map_from_file
-Parses a text format with `key: value` config lines (width, height), then a `---` separator, then the grid rows (top to bottom), then a closing `---`. Characters: space = grass, `x` = bush, `*` = crystal, `s`/`S` = horizontal/vertical spinner, `O` = hole, `P` = player start. The grid is reversed so that `grid[0]` corresponds to `y=0` (bottom).
-### compute_spinner_limits
-Scans outward from a spinner's position along its axis to find the nearest bush or map edge in each direction, returning `(lo, hi)` grid bounds.
-### MAP_DECOUVERTE
-A hard-coded 40×20 map with border bushes, a few interior bushes, and three crystals.
+Parses a text format with `key: value` config lines (width, height), then a `---` separator, then the grid rows (top to bottom), then a closing `---`. Characters: space = grass, `x` = bush, `*` = crystal, `s`/`S` = horizontal/vertical spinner, `v` = bat, `b` = slime, `O` = hole, `^` = switch, `|` = gate, `£` = lava, `P` = player start. The grid is reversed so that `grid[0]` corresponds to `y=0` (bottom).
 ---
 ### get
 Method to access a grid celle. It raises an error if the coordinates are out of bounds.
@@ -228,9 +238,8 @@ We loop over each row and character and converts ASCII characters to GridCell us
 Then, since ASCII map is top-to-bottom and Python list indexing is bottom-to-top, we reverse so that grid[y][x] matches correct coordinates.
 ### load_mapa_from_file
 It opens the file at the given path in read mode. Then, the method `load_map_from_string` does the job.
-### compute_spinner_limits
-If the movement is horizontal, towards the left: We start at the spinner's current x position. We move to the left (x-1, x-2, ...) until it hits a bush or reaches the left edge of the map. `left` is the farthest left spinner can go.
-We do the same for the other three directions and return the horizontal and vertical ranges for horizontal and vertical spinners, respectively. (Note: post-refactor, this logic lives in `Spinner._compute_boundary` which creates a `RectangularBoundary`.)
+### Spinner._compute_boundary (in spinner.py)
+This static method scans outward from the spinner's grid spawn position along its axis to find the nearest bush or map edge, returning a `RectangularBoundary`. For infinite maps, it uses `min_x-1` / `max_x+2` as scan bounds to handle unloaded chunk edges and negative coordinates.
 ### is_infinite
 Returns `True` if `_width is None or _height is None`. C'est le cas pour les maps infinies (chunk-based) — elles n'ont pas de taille fixe. Les maps finies (file-based) ont les deux set.
 ### min_x, max_x, min_y, max_y
@@ -293,10 +302,11 @@ We also prevent the camera from showing outside the map.
 We then detect any crystal collision.
 If the player dies or falls, then we restart the game.
 ### on_key_press
-If we press the _espace_ button, we restart the game.
+If we press _Échap_ (Escape), we restart the game.
 If we press the _D_ button, we fire the active weapon (`self.loadout.use(...)`).
 If we press the _R_ button, we cycle to the next weapon (`self.loadout.cycle()`).
 If we press the _I_ button, we toggle `constants.FPS_SENSITIVE_MODE` between `True` (frame-rate independent movement) and `False` (legacy frame-based movement). The current mode is displayed in the HUD below the score.
+If we press the _Q_ button, we quit the game (`arcade.exit()`).
 If we press a direction button, the player moves in that direction.
 ### Sprite lists and spatial hash
 Sprite lists for ground, static obstacles, obstacles, and lava use `arcade.SpriteList(use_spatial_hash=True)` for fast collision detection. The spatial hash is Arcade's built-in grid — no custom implementation. Lava (`GridCell.LAVA`) is purely cosmetic: it uses the grass texture and doesn't block movement or kill the player.
@@ -530,8 +540,8 @@ Boundary ABC et ses impl respectives ont mtn une me2thode recenter, qui permet d
 
 *Main entry point*
 main.py supporte mtn les modes infinis et finis.
-- si sys.argv[1] est, alors on load une map à partir du fichier et on la wrap dans un ChunkedMapManager avec auto_expand=False.
-- si sys.argv[1] n'est pas, alors on crée un ChunkedMapManager en mode auto-expand, on génère le chunk (0,0), on build la map initiale, et on démarre avec un SwitchGateSystem vide. Le chunk (0,0) trigger le fait que le joueur peut mtn spawn, et génerer les autres chunks.
+- si sys.argv[1] est, alors on load une map à partir du fichier et on la wrap dans un ChunkedMapManager avec auto_expand=False (via `from_map`).
+- si sys.argv[1] n'est pas, alors on load `maps/map2.txt` comme base map et on crée un TiledChunkedMapManager (mode auto-expand) qui tile cette map infiniment. On génère le chunk (0,0), on build la map initiale, avec le SwitchGateSystem parsé depuis la map de base.
 
 *Nouvelles constantes*
 - `CHUNK_SIZE = 16` — size of a chunk in tiles.
@@ -550,7 +560,7 @@ Nombre de laves	    Avec SH	    Sans SH	Accélération
 10000	            8 µs	    693 µs	83×
 Avec le spatial hash, le temps reste constant (~5–8 µs) quel que soit le nombre de sprites. Sans spatial hash, ça dégrade linéairement.
 
-on a aussi rajouté une classe qui wrap en decorateur des fonctions qu'on veut profiler, pour ne pas rajouter/enlever bcp de code, pour prototyper rapidement (profiler_helper.py).
+on a aussi rajouté une classe qui wrap en decorateur des fonctions qu'on veut profiler, pour ne pas rajouter/enlever bcp de code, pour prototyper rapidement (profiler_helper.py). Note: the profiler code is currently commented out (entire file body in a docstring) and the `@profile` decorator is disabled in `map.py` and `gameview.py`. It can be reactivated by uncommenting the imports and decorators.
 
 ### Week 12
 
