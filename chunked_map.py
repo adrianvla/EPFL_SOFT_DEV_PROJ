@@ -6,17 +6,18 @@ from chunk import Chunk
 from constants import CHUNK_SIZE, MAP_GENERATION_SEED, MAP_GENERATION_RADIUS, TILE_SIZE, LAZY_CHUNK_PROCESSING_PER_FRAME
 from map import Map
 from switch_gate_system import SwitchGateSystem
+from vector import Vec2i
 # from profiler_helper import profile
 
 
 class ChunkedMapManager:
-    _memory: dict[tuple[int, int], Chunk]
+    _memory: dict[Vec2i, Chunk]
     _current_map: Map | None
     _chunk_size: Final[int] = CHUNK_SIZE
     _auto_expand: bool
     _source_map: Map | None
     _base_map: Map | None
-    on_map_update: Callable[[Map, list[tuple[int, int]] | None, list[tuple[int, int]] | None], None] | None = None
+    on_map_update: Callable[[Map, list[Vec2i] | None, list[Vec2i] | None], None] | None = None
 
     def __init__(self, auto_expand: bool = True) -> None:
         self._memory = {}
@@ -34,16 +35,17 @@ class ChunkedMapManager:
         player_chunk_x = int(px // (self._chunk_size * TILE_SIZE))
         player_chunk_y = int(py // (self._chunk_size * TILE_SIZE))
 
-        new_chunks: list[tuple[int, int]] = []
+        new_chunks: list[Vec2i] = []
 
         for dy in range(-MAP_GENERATION_RADIUS, MAP_GENERATION_RADIUS + 1):
             for dx in range(-MAP_GENERATION_RADIUS, MAP_GENERATION_RADIUS + 1):
                 chunk_x = player_chunk_x + dx
                 chunk_y = player_chunk_y + dy
-                if (chunk_x, chunk_y) not in self._memory:
+                chunk_coord = Vec2i(chunk_x, chunk_y)
+                if chunk_coord not in self._memory:
                     chunk = self._generate_chunk(chunk_x, chunk_y)
-                    self._memory[(chunk_x, chunk_y)] = chunk
-                    new_chunks.append((chunk_x, chunk_y))
+                    self._memory[chunk_coord] = chunk
+                    new_chunks.append(chunk_coord)
                     if len(new_chunks) >= LAZY_CHUNK_PROCESSING_PER_FRAME:
                         break
             if len(new_chunks) >= LAZY_CHUNK_PROCESSING_PER_FRAME:
@@ -53,18 +55,18 @@ class ChunkedMapManager:
             if self._current_map is None:
                 self._current_map = self.build_map()
             else:
-                for chunk_x, chunk_y in new_chunks:
-                    chunk = self._memory[(chunk_x, chunk_y)]
+                for chunk_coord in new_chunks:
+                    chunk = self._memory[chunk_coord]
                     self._current_map.add_chunk(chunk)
                 self._current_map.regenerate_graph()
 
             self.on_map_update(self._current_map, new_chunks, None)
 
-    def remove_chunks(self, chunks: list[tuple[int, int]]) -> None:
+    def remove_chunks(self, chunks: list[Vec2i]) -> None:
         if not chunks:
             return
-        for chunk_x, chunk_y in chunks:
-            self._memory.pop((chunk_x, chunk_y), None)
+        for chunk_coord in chunks:
+            self._memory.pop(chunk_coord, None)
         # self._current_map = None # we have commented this out since this results in a 3x speedup in chunk generation, so the lag spike is less
         if self.on_map_update is not None:
             if self._current_map is None:
@@ -77,9 +79,9 @@ class ChunkedMapManager:
         if not self._memory:
             return Map(1, 1, 0, 0, [[GridCell.GRASS]])
 
-        chunks: dict[tuple[int, int], Chunk] = {}
-        for (cx, cy), chunk in self._memory.items():
-            chunks[(cx, cy)] = chunk
+        chunks: dict[Vec2i, Chunk] = {}
+        for chunk_coord, chunk in self._memory.items():
+            chunks[chunk_coord] = chunk
 
         if self._source_map is not None:
             player_start_x = self._source_map.player_start_x
@@ -94,7 +96,7 @@ class ChunkedMapManager:
             player_start_y = self._base_map.player_start_y
             return Map.from_chunks(chunks, player_start_x, player_start_y)
 
-        if (0, 0) in self._memory:
+        if Vec2i(0, 0) in self._memory:
             player_start_x = self._chunk_size // 2
             player_start_y = self._chunk_size // 2
         else:
@@ -137,14 +139,14 @@ class ChunkedMapManager:
         return Chunk(chunk_x, chunk_y, grid)
 
     def get(self, chunk_x: int, chunk_y: int) -> Chunk | None:
-        return self._memory.get((chunk_x, chunk_y))
+        return self._memory.get(Vec2i(chunk_x, chunk_y))
 
     def clear_memory(self) -> None:
         self._memory.clear()
         self._current_map = None
 
     @property
-    def loaded_chunks(self) -> list[tuple[int, int]]:
+    def loaded_chunks(self) -> list[Vec2i]:
         return list(self._memory.keys())
 
     @classmethod
@@ -165,7 +167,7 @@ class ChunkedMapManager:
                             row.append(GridCell.GRASS)
                     grid.append(row)
                 chunk = Chunk(chunk_x, chunk_y, grid)
-                cmm._memory[(chunk_x, chunk_y)] = chunk
+                cmm._memory[Vec2i(chunk_x, chunk_y)] = chunk
         return cmm
 
 
@@ -174,7 +176,7 @@ class TiledChunkedMapManager(ChunkedMapManager):
         super().__init__(auto_expand=True)
         self._base_map = base_map
         self._base_sgs = base_sgs
-        self._materialized_tiles: set[tuple[int, int]] = {(0, 0)}
+        self._materialized_tiles: set[Vec2i] = {Vec2i(0, 0)}
 
     def _generate_cell(
         self, chunk_x: int, chunk_y: int, local_x: int, local_y: int
@@ -188,7 +190,7 @@ class TiledChunkedMapManager(ChunkedMapManager):
 
     def clear_memory(self) -> None:
         super().clear_memory()
-        self._materialized_tiles = {(0, 0)}
+        self._materialized_tiles = {Vec2i(0, 0)}
 
     def _generate_chunk(self, chunk_x: int, chunk_y: int) -> Chunk:
         chunk = super()._generate_chunk(chunk_x, chunk_y)
@@ -219,6 +221,7 @@ class TiledChunkedMapManager(ChunkedMapManager):
                     and abs_y_start <= tile_y_end
                     and abs_y_end >= tile_y_start
                 ):
-                    if (tx, ty) not in self._materialized_tiles:
+                    tile_coord = Vec2i(tx, ty)
+                    if tile_coord not in self._materialized_tiles:
                         self._base_sgs.add_tiled_copy(tx, ty, map_w, map_h)
-                        self._materialized_tiles.add((tx, ty))
+                        self._materialized_tiles.add(tile_coord)

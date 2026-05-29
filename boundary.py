@@ -92,12 +92,12 @@ class CircleBoundary(Boundary):
     def contains(self, x: float, y: float) -> bool:
         dx = x - self._center_x
         dy = y - self._center_y
-        return math.sqrt(dx * dx + dy * dy) <= self._radius
+        return math.hypot(dx, dy) <= self._radius
 
     def clamp(self, x: float, y: float) -> tuple[float, float]:
         dx = x - self._center_x
         dy = y - self._center_y
-        dist = math.sqrt(dx * dx + dy * dy)
+        dist = math.hypot(dx, dy)
         if dist == 0.0:
             return (self._center_x + self._radius, self._center_y)
         scale = self._radius / dist

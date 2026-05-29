@@ -1,7 +1,6 @@
 import random
-from math import hypot
 from collections.abc import Callable
-from typing import Final
+from typing import Final, override
 
 import arcade
 import networkx as nx
@@ -14,11 +13,12 @@ from constants import (
     TILE_SIZE,
 )
 from enemy import Enemy
-from graph_utils import TypeNode, nearest_navmesh_coordinate
+from graph_utils import nearest_navmesh_coordinate
 from map import Map
 from player import Player
 from textures import ANIMATION_SLIME
 from utils import grid_to_pixels
+from vector import Vec2, Vec2i
 
 
 class Slime(Enemy):
@@ -28,9 +28,9 @@ class Slime(Enemy):
     boundary: Final[Boundary]
     _rng: random.Random
     _map: Map
-    _path: list[TypeNode]
-    _goal: TypeNode | None
-    _last_player_cell: tuple[int, int] | None
+    _path: list[Vec2]
+    _goal: Vec2 | None
+    _last_player_cell: Vec2i | None
 
     @staticmethod
     def _compute_boundary(x: int, y: int) -> RectangularBoundary:
@@ -68,26 +68,26 @@ class Slime(Enemy):
         self.__pick_random_path()
 
     @property
-    def path(self) -> list[TypeNode]:
+    def path(self) -> list[Vec2]:
         return self._path
 
-    def __nearest_node(self, x: float, y: float) -> TypeNode:  # self explanatory
+    def __nearest_node(self, x: float, y: float) -> Vec2:
         node_x = nearest_navmesh_coordinate(x, NAVMESH_NODES_PER_CELL)
         node_y = nearest_navmesh_coordinate(y, NAVMESH_NODES_PER_CELL)
-        node = (node_x, node_y)
+        node = Vec2(node_x, node_y)
         if node in self._map.graph:
             return node
 
         return min(
             self._map.graph.nodes,
-            key=lambda candidate: hypot(candidate[0] - x, candidate[1] - y),
+            key=lambda candidate: (candidate - Vec2(x, y)).length(),
         )
 
     def __path_anchor(
         self,
     ) -> tuple[
-        TypeNode, list[TypeNode]
-    ]:  # returns the first node of the path and the rest of the path that should be completed to not make the slime go back
+        Vec2, list[Vec2]
+    ]:
         if self._path and (self.center_x, self.center_y) != self.destination:
             return self._path[0], [self._path[0]]
 
@@ -110,7 +110,7 @@ class Slime(Enemy):
                 self._map.graph,
                 start,
                 goal,
-                heuristic=lambda a, b: hypot(a[0] - b[0], a[1] - b[1]),
+                heuristic=lambda a, b: (a - b).length(),
                 weight="weight",
             )
         except (
@@ -186,17 +186,14 @@ class Slime(Enemy):
         obstacles: Callable[[], arcade.SpriteList],
     ) -> None:
         self.update_map(game_map, player, obstacles)
-        self.boundary.recenter(self.center_x, self.center_y)
+        super().on_map_swap(game_map, player, obstacles)
 
-    def on_update(self, delta_time: float) -> None:
-        self.update_animation(delta_time)
-        self._update_hitbox()
-
+    def _do_update(self, delta_time: float) -> None:
         if arcade.has_line_of_sight(  # if we can see the player, we set the path to the player
             (self.center_x, self.center_y), self.player.pos, self._walls()
         ):
             px, py = self.player.pos
-            player_cell = (int(px // TILE_SIZE), int(py // TILE_SIZE))
+            player_cell = Vec2i(int(px // TILE_SIZE), int(py // TILE_SIZE))
             if player_cell != self._last_player_cell or not self._path:
                 self._last_player_cell = player_cell
                 self.__set_path_to(self.player.pos)
@@ -205,8 +202,8 @@ class Slime(Enemy):
 
         remaining_x = self.destination[0] - self.center_x
         remaining_y = self.destination[1] - self.center_y
-        distance = hypot(remaining_x, remaining_y)  # euclidean distance
-        
+        distance = Vec2(remaining_x, remaining_y).length()
+
         adjusted_speed = SLIME_SPEED * self.speed_multiplier
 
         if distance <= adjusted_speed:

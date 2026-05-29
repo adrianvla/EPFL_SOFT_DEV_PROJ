@@ -1,18 +1,18 @@
 from __future__ import annotations
 
 from itertools import product
-from typing import Final, Any, Iterator
+from typing import Final, Iterator
 
 import networkx as nx
-from math import hypot
 
 from cell_types import GridCell, InvalidMapFileException
 from chunk import Chunk
 from constants import CHUNK_SIZE, NAVMESH_NODES_PER_CELL, MAP_GRAPH_BAD_BUSH_RADIUS
-from graph_utils import TypeNode, navmesh_positions_in_cell
+from graph_utils import navmesh_positions_in_cell
 # from profiler_helper import profile
 from switch_gate_system import SwitchGateSystem
 from utils import grid_to_pixels
+from vector import Vec2, Vec2i
 import yaml
 
 
@@ -24,14 +24,14 @@ class Map: # const
     contains only the chunks that have been generated.
     """
 
-    _chunks: dict[tuple[int, int], Chunk]
+    _chunks: dict[Vec2i, Chunk]
     _width: int | None
     _height: int | None
     _player_start_x: int
     _player_start_y: int
-    _graph: nx.Graph[TypeNode]
-    _nodes_by_index: dict[tuple[int, int], TypeNode]
-    _pending_chunk_coords: set[tuple[int, int]]
+    _graph: nx.Graph[Vec2]
+    _nodes_by_index: dict[Vec2i, Vec2]
+    _pending_chunk_coords: set[Vec2i]
 
     def __init__(
         self,
@@ -60,7 +60,7 @@ class Map: # const
                         else:
                             row.append(GridCell.GRASS)
                     chunk_grid.append(row)
-                self._chunks[(chunk_x, chunk_y)] = Chunk(chunk_x, chunk_y, chunk_grid)
+                self._chunks[Vec2i(chunk_x, chunk_y)] = Chunk(chunk_x, chunk_y, chunk_grid)
 
         self._graph = nx.Graph()
         self._nodes_by_index = {}
@@ -70,7 +70,7 @@ class Map: # const
     @classmethod
     def from_chunks(
         cls,
-        chunks: dict[tuple[int, int], Chunk],
+        chunks: dict[Vec2i, Chunk],
         player_start_x: int,
         player_start_y: int,
         width: int | None = None,
@@ -122,12 +122,12 @@ class Map: # const
         return self._player_start_y
 
     @property
-    def graph(self) -> nx.Graph[TypeNode]:
+    def graph(self) -> nx.Graph[Vec2]:
         return self._graph
 
     def add_chunk(self, chunk: Chunk) -> None:
         """Add a chunk to the map. Graph is NOT updated until regenerate_graph() is called."""
-        coord = (chunk.chunk_x, chunk.chunk_y)
+        coord = Vec2i(chunk.chunk_x, chunk.chunk_y)
         self._chunks[coord] = chunk
         self._pending_chunk_coords.add(coord)
 
@@ -138,7 +138,7 @@ class Map: # const
 
         def pending_cells() -> Iterator[tuple[int, int, GridCell]]:
             for chunk_x, chunk_y in self._pending_chunk_coords:
-                chunk = self._chunks[(chunk_x, chunk_y)]
+                chunk = self._chunks[Vec2i(chunk_x, chunk_y)]
                 for local_y in range(CHUNK_SIZE):
                     for local_x in range(CHUNK_SIZE):
                         abs_x = chunk_x * CHUNK_SIZE + local_x
@@ -159,7 +159,7 @@ class Map: # const
         local_x = x % CHUNK_SIZE
         local_y = y % CHUNK_SIZE
 
-        chunk = self._chunks.get((chunk_x, chunk_y))
+        chunk = self._chunks.get(Vec2i(chunk_x, chunk_y))
         if chunk is None:
             raise IndexError(f"Grid coordinates ({x}, {y}) out of bounds")
         return chunk.get(local_x, local_y)
@@ -190,8 +190,8 @@ class Map: # const
     def _build_nodes_for_cells(
         self,
         cells: Iterator[tuple[int, int, GridCell]],
-    ) -> set[tuple[int, int]]:
-        new_indices: set[tuple[int, int]] = set()
+    ) -> set[Vec2i]:
+        new_indices: set[Vec2i] = set()
 
         for x, y, cell in cells:
             if not self.can_go_here(x, y):
@@ -207,61 +207,61 @@ class Map: # const
                     try:
                         if self.get(bx, by) == GridCell.BUSH:
                             nearby_bushes.append(
-                                (grid_to_pixels(bx), grid_to_pixels(by))
+                                Vec2(grid_to_pixels(bx), grid_to_pixels(by))
                             )
                     except IndexError:
                         pass
 
             for local_x, node_x in enumerate(x_positions):
                 for local_y, node_y in enumerate(y_positions):
+                    node_vec = Vec2(node_x, node_y)
                     if any(
-                        hypot(node_x - bush_x, node_y - bush_y)
+                        (node_vec - bush_vec).length()
                         < MAP_GRAPH_BAD_BUSH_RADIUS
-                        for bush_x, bush_y in nearby_bushes
+                        for bush_vec in nearby_bushes
                     ):
                         continue
 
-                    index = (
+                    index = Vec2i(
                         x * NAVMESH_NODES_PER_CELL + local_x,
                         y * NAVMESH_NODES_PER_CELL + local_y,
                     )
                     if index in self._nodes_by_index:
                         continue
 
-                    node = (node_x, node_y)
-                    self._graph.add_node(node)
-                    self._nodes_by_index[index] = node
+                    self._graph.add_node(node_vec)
+                    self._nodes_by_index[index] = node_vec
                     new_indices.add(index)
 
         return new_indices
 
     def _build_edges_for_indices(
         self,
-        indices: set[tuple[int, int]],
+        indices: set[Vec2i],
         *,
         skip_dedup: bool = False,
     ) -> None:
-        for index_x, index_y in indices:
-            node_x, node_y = self._nodes_by_index[(index_x, index_y)]
+        for index in indices:
+            node_vec = self._nodes_by_index[index]
             for dx, dy in product((-1, 0, 1), repeat=2):
                 if dx == 0 and dy == 0:
                     continue
 
-                neighbor_index = (index_x + dx, index_y + dy)
-                neighbor = self._nodes_by_index.get(neighbor_index)
-                if neighbor is None:
+                neighbor_index = Vec2i(index.x + dx, index.y + dy)
+                neighbor_vec = self._nodes_by_index.get(neighbor_index)
+                if neighbor_vec is None:
                     continue
-                if not skip_dedup and neighbor_index < (index_x, index_y):
+                if not skip_dedup and neighbor_index < index:
                     continue
 
                 self._graph.add_edge(
-                    (node_x, node_y),
-                    neighbor,
-                    weight=hypot(neighbor[0] - node_x, neighbor[1] - node_y),
+                    node_vec,
+                    neighbor_vec,
+                    weight=(neighbor_vec - node_vec).length(),
                 )
 
     # @profile
-    def __build_graph(self) -> nx.Graph[TypeNode]:
+    def __build_graph(self) -> nx.Graph[Vec2]:
         self._graph.clear()
         self._nodes_by_index.clear()
 
@@ -309,9 +309,9 @@ def load_map_from_string(text: str) -> tuple[Map, SwitchGateSystem]:
         raise InvalidMapFileException("Empty map")
 
     yaml_string: str = "\n".join(lines[: idx - 1])
-    config: dict[str, Any] = yaml.safe_load(yaml_string)
-    switches: list[Any] = config.get("switches", [])
-    gates: list[Any] = config.get("gates", [])
+    config = yaml.safe_load(yaml_string)
+    switches = config.get("switches", [])
+    gates = config.get("gates", [])
     if not isinstance(switches, list) or not all(isinstance(s, dict) for s in switches):
         raise InvalidMapFileException("switches must be a list of objects")
     if not isinstance(gates, list) or not all(isinstance(g, dict) for g in gates):

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-
 import arcade
 
 from boundary import Boundary, RectangularBoundary
@@ -98,10 +97,7 @@ class Spinner(Enemy):
     ) -> None:
         self.update_map(game_map)
 
-    def on_update(self, delta_time: float) -> None:
-        self.update_animation(delta_time)
-        self._update_hitbox()
-
+    def _do_update(self, delta_time: float) -> None:
         adjusted_change_x = self.change_x * self.speed_multiplier
         adjusted_change_y = self.change_y * self.speed_multiplier
 

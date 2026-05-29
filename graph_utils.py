@@ -1,8 +1,4 @@
-from typing import TypeAlias
-
 from constants import TILE_SIZE
-
-TypeNode: TypeAlias = tuple[float, float]
 
 
 def navmesh_positions_in_cell(grid_coordinate: int, node_count: int) -> list[float]:

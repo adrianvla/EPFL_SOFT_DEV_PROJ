@@ -21,6 +21,18 @@ class CrystalEffect(ABC):
         """Trigger the effect. Subclasses implement their specific behavior."""
         pass
 
+    def update(self, delta_time: float) -> None:
+        """Update the effect state. Subclasses override if they have stateful behavior."""
+        pass
+
+    def draw(self) -> None:
+        """Draw the effect. Subclasses override if they have visual representation."""
+        pass
+
+    def get_enemy_speed_multiplier(self) -> float:
+        """Return the enemy speed multiplier. Defaults to 1.0 (no effect)."""
+        return 1.0
+
 
 class RedCrystalEffect(CrystalEffect):
     """Slowdown effect: 25% speed for 10 seconds"""

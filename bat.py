@@ -1,18 +1,14 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Callable
 from typing import Final
 
-import arcade
 import math
 
 from boundary import Boundary, CircleBoundary
 from constants import BAT_BOUNDARY_RADIUS, BAT_SPEED, BAT_CHANGE_DIRECTION_PROBABILITY
 from direction import AngledDirection
 from enemy import Enemy
-from map import Map
-from player import Player
 from textures import ANIMATION_BAT
 from utils import grid_to_pixels
 
@@ -42,22 +38,11 @@ class Bat(Enemy):
         self.direction = AngledDirection(0.0)
         self._rng = rng if rng is not None else random.Random()
 
-    def on_map_swap(
-        self,
-        game_map: Map,
-        player: Player,
-        obstacles: Callable[[], arcade.SpriteList],
-    ) -> None:
-        self.boundary.recenter(self.center_x, self.center_y)
-
     def _calculate_next(self) -> tuple[float, float]:
         adjusted_speed = BAT_SPEED * self.speed_multiplier
         return float(self.center_x) + self.direction.dx * adjusted_speed, float(self.center_y) + self.direction.dy * adjusted_speed
 
-    def on_update(self, delta_time: float) -> None:
-        self.update_animation(delta_time)
-        self._update_hitbox()
-
+    def _do_update(self, delta_time: float) -> None:
         next_x, next_y = self._calculate_next()
 
         if not self.boundary.contains(next_x, next_y):

@@ -1,10 +1,15 @@
+from __future__ import annotations
+
 import arcade
 from enum import Enum
-from typing import Final
+from typing import Final, TYPE_CHECKING
 import random
 
 from textures import ANIMATION_CRYSTAL, SOUND_CRYSTAL_COLLECT
 from utils import grid_to_pixels
+
+if TYPE_CHECKING:
+    from gameview import GameView
 
 
 class CrystalColor(Enum):
@@ -51,6 +56,10 @@ class Crystal(arcade.TextureAnimationSprite):
         """Mark the crystal as collected and play the collection sound."""
         self.collected = True
         arcade.play_sound(SOUND_CRYSTAL_COLLECT)
+
+    def cleanup(self, game_view: "GameView") -> None:
+        if self in game_view.crystals:
+            game_view.crystals.remove(self)
 
     def draw(self) -> None:
         if not self.collected:
