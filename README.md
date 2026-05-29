@@ -1,7 +1,6 @@
 # 🏰 Adventure — Un jeu d'aventure en 2D
 
-[//]: # (For people reading the source of this file: morisinc.net is the personal website of one of the contributors of this project. cdn.morisinc.net is the CDN of the website, hosted on GitHub Pages and proxied through Cloudflare. I didn't put the png in the repo because it's gonna bloat it, and usually people when they pull the repo they still have their internet connection turned on so they can see the screenshot. ⚠️WARNING: The name of the contributor is printed on the website's HERO page, so for anonymity reasons I didn't use <my_name>.github.io but a proxy domain for that. With the name "morisinc.net", there's absolutely no way to get the real name of the contributor.)
-<img alt="capture d'écran du jeu" src="https://cdn.morisinc.net/Screenshot%202026-05-29%20at%2016.04.46.png" width="600">
+<img alt="capture d'écran du jeu" src="images/screenshot.png" width="600">
 
 **Adventure** est un petit jeu d'aventure en 2D, vu de dessus (top-down), développé en Python avec la bibliothèque [`arcade`](https://api.arcade.academy/).  
 Vous incarnez un aventurier qui explore des maps remplies d'ennemis, de cristaux magiques, d'interrupteurs, de portails… et surtout de trous dans lesquels il ne faut pas tomber.
@@ -27,6 +26,7 @@ Vous incarnez un aventurier qui explore des maps remplies d'ennemis, de cristaux
 - **Map infinie** 🌍 — Le monde est généré par *chunks* (comme Minecraft, mais en 2D). Plus vous explorez, plus la carte s'étend.
 - **Système de score** — Chaque cristal collecté augmente votre score.
 - **Mini-carte** — Une mini-carte en bas à droite montre les chunks chargés, simulés, et ceux en mémoire.
+- **Mouvement FPS-indépendant** — Le jeu détecte le framerate réel et ajuste la vitesse de déplacement (joueur, ennemis, boomerang) pour que tout bouge à la même vitesse réelle même en cas de ralentissements. Appuyez sur `I` pour revenir au comportement d'origine (lié au framerate) si vous préférez.
 
 ---
 
@@ -84,6 +84,7 @@ Sans argument, le jeu génère un monde infini par chunks de 16×16 tuiles, avec
 | `D`             | Utiliser l'arme active              |
 | `R`             | Changer d'arme                      |
 | `C`             | Afficher / masquer les bordures de chunks |
+| `I`             | Basculer entre mouvement FPS-sensible (indépendant du framerate) et FPS-insensible (comportement d'origine) |
 | `Q`             | Quitter le jeu                      |
 | `Espace` / `Échap` | Recommencer la partie            |
 

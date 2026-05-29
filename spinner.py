@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import arcade
 
+import constants
 from boundary import Boundary, RectangularBoundary
 from constants import SPINNER_SPEED, TILE_SIZE
 from enemy import Enemy
@@ -109,8 +110,9 @@ class Spinner(Enemy):
         self.update_map(game_map)
 
     def _do_update(self, delta_time: float) -> None:
-        adjusted_change_x = self.change_x * self.speed_multiplier * delta_time
-        adjusted_change_y = self.change_y * self.speed_multiplier * delta_time
+        move_dt = delta_time if constants.FPS_SENSITIVE_MODE else 1.0 / 60.0
+        adjusted_change_x = self.change_x * self.speed_multiplier * move_dt
+        adjusted_change_y = self.change_y * self.speed_multiplier * move_dt
 
         next_x = float(self.center_x) + adjusted_change_x
         next_y = float(self.center_y) + adjusted_change_y

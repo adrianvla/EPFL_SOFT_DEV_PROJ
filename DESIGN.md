@@ -33,11 +33,11 @@ What constants are defined?
 - `SCALE`: global texture scale factor (2.0).
 - `TILE_SIZE`: pixel size of a tile after scaling (32).
 - `MAX_WINDOW_WIDTH` / `MAX_WINDOW_HEIGHT`: maximum window size (14 tiles each).
-- `PLAYER_MOVEMENT_SPEED`: player speed in px/frame (4).
+- `PLAYER_MOVEMENT_SPEED`: player speed in px/s (240, originally 4 px/frame × 60).
 - `CAMERA_MARGIN`: dead-zone margin before camera scrolls (100 px).
-- `SPINNER_SPEED`: spinner speed in px/frame (3).
+- `SPINNER_SPEED`: spinner speed in px/s (180, originally 3 px/frame × 60).
 - `HOLE_FALL_DISTANCE`: max distance from a hole center that kills the player (16 px).
-- `BOOMERANG_SPEED`: boomerang speed in px/frame (8).
+- `BOOMERANG_SPEED`: boomerang speed in px/s (480, originally 8 px/frame × 60).
 - `BOOMERANG_MAX_RANGE`: max boomerang travel distance (8 tiles).
 - `BOOMERANG_RETURN_THRESHOLD`: distance at which the boomerang snaps back to the player (8 px).
 - `CHUNK_SIZE`: tile size of a chunk (16).
@@ -45,9 +45,10 @@ What constants are defined?
 - `SIMULATION_DISTANCE_RADIUS`: chunks where enemies are simulated (1).
 - `LAZY_CHUNK_PROCESSING_PER_FRAME`: max chunks generated/removed per frame (1).
 - `NAVMESH_NODES_PER_CELL`: navmesh resolution per tile (3).
-- `BAT_SPEED` / `BAT_BOUNDARY_RADIUS` / `BAT_CHANGE_DIRECTION_PROBABILITY`: bat parameters.
-- `SLIME_SPEED` / `SLIME_BOUNDARY_SIZE`: slime parameters.
+- `BAT_SPEED` / `BAT_BOUNDARY_RADIUS` / `BAT_CHANGE_DIRECTION_PROBABILITY`: bat parameters (speed: 120 px/s, originally 2 px/frame × 60).
+- `SLIME_SPEED` / `SLIME_BOUNDARY_SIZE`: slime parameters (speed: 60 px/s, originally 1 px/frame × 60).
 - `GREEN_CRYSTAL_KILL_RADIUS` / `SLOW_DOWN_TIME`: crystal effect parameters.
+- `FPS_SENSITIVE_MODE`: global toggle. `True` = movement scales with `delta_time` (frame-rate independent). `False` = legacy frame-based movement (pixels per 1/60 s frame). Toggled at runtime via the `I` key.
 
 # direction.py
 How are directions represented?
@@ -161,6 +162,7 @@ How do holes work?
 ---
 `Hole` extends `arcade.Sprite` with the hole texture. It has an `is_player_falling` method that checks Euclidean distance ≤ `HOLE_FALL_DISTANCE` (16 px).
 ### compute_hole_danger_zone
+
 This function precomputes a `set[tuple[int, int]]` of all integer pixel positions within fall distance of any hole. It uses a BFS flood-fill: starting from each hole's center, it explores neighboring pixels and adds those within the radius to the set. This allows O(1) fall detection at runtime by checking `(round(px), round(py)) in hole_danger_zone`.
 ---
 ### is_player_falling
@@ -220,7 +222,6 @@ Then, for each navmesh node, we check all 8 neighbords, if a neighbord doesn't e
 It converts ASCII characters in the map file into GridCell types.
 ### load_map_from_string
 We split the input text into lines and loops until it finds the first ---, which separates YAML config from the ASCII map. It raises an error if no separator is found.
-*ENSUITE JE NE COMRPENDS PAS CE QU'IL SE PASSE*
 We read the ASCII map lines until the next --- terminator. Each character in these lines corresponds to a GridCell. We ensure the number of rows matches the height from the YAML config.
 The next step is to convert characters to GridCell.
 We loop over each row and character and converts ASCII characters to GridCell using `_CHAR_TO_CELL`. We also detects player start position "P". We also pad rows with spaces if shorter than width!
@@ -275,7 +276,9 @@ How are sprites managed? When are on_draw and on_update called? How does keyboar
 ### on_draw
 Clears the screen, activates the camera, and draws all layers in order: grounds, walls, holes, crystals, enemies, player, boomerang.
 ### on_update
-Called once per frame. Updates physics, player, crystals, enemies, and boomerang. Handles camera dead-zone scrolling and clamping. Detects crystal collision (collect + remove), enemy collision (restart), and hole collision via the precomputed danger zone (restart).
+Called once per frame with `delta_time`. Updates physics, player, crystals, enemies, and boomerang. Handles camera dead-zone scrolling and clamping. Detects crystal collision (collect + remove), enemy collision (restart), and hole collision via the precomputed danger zone (restart).
+
+All movement in `_update_entities` is frame-rate independent when `FPS_SENSITIVE_MODE` is `True` (default): player velocity (`change_x`/`change_y`) is scaled by `delta_time` before passing to the physics engine, and enemies multiply their speed by `delta_time` in `_do_update`. When `FPS_SENSITIVE_MODE` is `False`, movement uses a fixed `1/60` multiplier instead, matching the original frame-based behavior.
 ### Keyboard input
 `KEY_TO_DIRECTION` maps arcade key constants to `Direction` values. `on_key_press` delegates to `player.on_direction_press`, or launches the boomerang on `D`, or resets on `Escape`. `on_key_release` delegates to `player.on_direction_release`.
 ---
@@ -293,6 +296,7 @@ If the player dies or falls, then we restart the game.
 If we press the _espace_ button, we restart the game.
 If we press the _D_ button, we fire the active weapon (`self.loadout.use(...)`).
 If we press the _R_ button, we cycle to the next weapon (`self.loadout.cycle()`).
+If we press the _I_ button, we toggle `constants.FPS_SENSITIVE_MODE` between `True` (frame-rate independent movement) and `False` (legacy frame-based movement). The current mode is displayed in the HUD below the score.
 If we press a direction button, the player moves in that direction.
 ### Sprite lists and spatial hash
 Sprite lists for ground, static obstacles, obstacles, and lava use `arcade.SpriteList(use_spatial_hash=True)` for fast collision detection. The spatial hash is Arcade's built-in grid — no custom implementation. Lava (`GridCell.LAVA`) is purely cosmetic: it uses the grass texture and doesn't block movement or kill the player.

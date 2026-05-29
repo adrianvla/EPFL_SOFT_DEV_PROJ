@@ -5,6 +5,7 @@ from typing import Final
 
 import math
 
+import constants as game_constants
 from boundary import Boundary, CircleBoundary
 from constants import BAT_BOUNDARY_RADIUS, BAT_SPEED, BAT_CHANGE_DIRECTION_PROBABILITY
 from direction import AngledDirection
@@ -39,7 +40,8 @@ class Bat(Enemy):
         self._rng = rng if rng is not None else random.Random()
 
     def _calculate_next(self, delta_time: float) -> tuple[float, float]:
-        adjusted_speed = BAT_SPEED * self.speed_multiplier * delta_time
+        move_dt = delta_time if game_constants.FPS_SENSITIVE_MODE else 1.0 / 60.0
+        adjusted_speed = BAT_SPEED * self.speed_multiplier * move_dt
         return float(self.center_x) + self.direction.dx * adjusted_speed, float(self.center_y) + self.direction.dy * adjusted_speed
 
     def _do_update(self, delta_time: float) -> None:

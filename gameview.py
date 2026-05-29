@@ -1,3 +1,4 @@
+import constants
 import math
 from typing import Final
 import random
@@ -122,6 +123,13 @@ class GameView(arcade.View):
             arcade.color.WHITE,
             font_size=14,
             bold=True,
+        )
+        self._mode_text = arcade.Text(
+            "FPS-sensitive speed",
+            HUD_ICON_MARGIN,
+            HUD_ICON_MARGIN + 18,
+            arcade.color.WHITE,
+            font_size=10,
         )
 
         self._minimap_chunk_text = arcade.Text(
@@ -524,7 +532,8 @@ class GameView(arcade.View):
         )
 
         self.score_text.draw()
-    
+        self._mode_text.draw()
+
     def _draw_crystal_inventory(self) -> None:
         MARGIN = 10
         LINE_HEIGHT = 22
@@ -630,15 +639,15 @@ class GameView(arcade.View):
 
     def _update_entities(self, delta_time: float) -> None:
         sword_active = self.loadout.is_sword_active
+        move_dt = delta_time if constants.FPS_SENSITIVE_MODE else 1.0 / 60.0
         if self.player.ghost_mode:
-            # In ghost mode: move freely without any collision detection
-            self.player.sprite.center_x += self.player.sprite.change_x * delta_time
-            self.player.sprite.center_y += self.player.sprite.change_y * delta_time
+            self.player.sprite.center_x += self.player.sprite.change_x * move_dt
+            self.player.sprite.center_y += self.player.sprite.change_y * move_dt
         elif not sword_active:
             original_change_x = self.player.sprite.change_x
             original_change_y = self.player.sprite.change_y
-            self.player.sprite.change_x *= delta_time
-            self.player.sprite.change_y *= delta_time
+            self.player.sprite.change_x *= move_dt
+            self.player.sprite.change_y *= move_dt
             self.physics_engine.update()
             self.player.sprite.change_x = original_change_x
             self.player.sprite.change_y = original_change_y
@@ -660,7 +669,7 @@ class GameView(arcade.View):
 
         px, py = self.player.pos
         killed, collected = self.loadout.tick(
-            delta_time,
+            move_dt,
             px,
             py,
             self.obstacles,
@@ -755,6 +764,15 @@ class GameView(arcade.View):
 
         if symbol == arcade.key.C:
             self._show_chunk_borders = not self._show_chunk_borders
+            return
+
+        if symbol == arcade.key.I:
+            constants.FPS_SENSITIVE_MODE = not constants.FPS_SENSITIVE_MODE
+            self._mode_text.text = (
+                "FPS-sensitive speed"
+                if constants.FPS_SENSITIVE_MODE
+                else "FPS-insensitive speed"
+            )
             return
 
         direction = KEY_TO_DIRECTION.get(symbol)

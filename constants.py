@@ -87,3 +87,6 @@ LAZY_CHUNK_PROCESSING_PER_FRAME: Final[int] = 1
 
 SLOW_DOWN_TIME: Final[int] = 10
 """Time that ennemies slow down when the player collects yellow crystals"""
+
+FPS_SENSITIVE_MODE: bool = True
+"""Whether to make the game update speed be constant regardless of FPS or not. Makes lag harder to see"""

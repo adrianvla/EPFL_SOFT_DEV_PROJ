@@ -3,6 +3,7 @@ from enum import Enum, auto
 
 import arcade
 
+import constants as game_constants
 from constants import BOOMERANG_MAX_RANGE, BOOMERANG_RETURN_THRESHOLD, BOOMERANG_SPEED, SCALE
 from crystal import Crystal
 from direction import Direction
@@ -83,10 +84,11 @@ class Boomerang(Weapon):
         rebuild_hitbox(self._sprite)
         killed: set[Enemy] = set()
 
+        move_dt = delta_time if game_constants.FPS_SENSITIVE_MODE else 1.0 / 60.0
         if self.state == BoomerangState.LAUNCHING:
-            self._sprite.center_x += self._dx * delta_time
-            self._sprite.center_y += self._dy * delta_time
-            self._distance_travelled += BOOMERANG_SPEED * delta_time
+            self._sprite.center_x += self._dx * move_dt
+            self._sprite.center_y += self._dy * move_dt
+            self._distance_travelled += BOOMERANG_SPEED * move_dt
 
             hit_wall = arcade.check_for_collision_with_list(self._sprite, walls)
 
@@ -108,8 +110,8 @@ class Boomerang(Weapon):
                 self.state = BoomerangState.INACTIVE
                 return list(killed), []
 
-            self._sprite.center_x += (dx / dist) * BOOMERANG_SPEED * delta_time
-            self._sprite.center_y += (dy / dist) * BOOMERANG_SPEED * delta_time
+            self._sprite.center_x += (dx / dist) * BOOMERANG_SPEED * move_dt
+            self._sprite.center_y += (dy / dist) * BOOMERANG_SPEED * move_dt
 
             for s in enemies:
                 if s not in killed and arcade.check_for_collision(self._sprite, s):

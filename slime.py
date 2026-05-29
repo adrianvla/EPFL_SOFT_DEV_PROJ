@@ -5,6 +5,7 @@ from typing import Final
 import arcade
 import networkx as nx
 
+import constants as game_constants
 from boundary import Boundary, RectangularBoundary
 from constants import (
     NAVMESH_NODES_PER_CELL,
@@ -204,7 +205,8 @@ class Slime(Enemy):
         remaining_y = self.destination[1] - self.center_y
         distance = math.hypot(remaining_x, remaining_y)
 
-        adjusted_speed = SLIME_SPEED * self.speed_multiplier * delta_time
+        move_dt = delta_time if game_constants.FPS_SENSITIVE_MODE else 1.0 / 60.0
+        adjusted_speed = SLIME_SPEED * self.speed_multiplier * move_dt
 
         if distance <= adjusted_speed:
             self.center_x = self.destination[0]
