@@ -488,3 +488,11 @@ Il ne nous reste qu'à faire du lazy loading/unloading. On a limité le nombre d
 LAZY_CHUNK_PROCESSING_PER_FRAME = 2 semble avoir quand même un petit lag spike qu'on peut voir, mais génére la map plus rapidement. LAZY_CHUNK_PROCESSING_PER_FRAME=1 génére la map plus lentement, mais le lag spike est pratiquement plus là. 
 On a donc fixé le problème du lag spike.
 
+### Week 14
+On a fait beaucoup de refactoring, comme par exemple on a rajouté Vec2 et Vec2i, et des mixins. Un mixin est "une partie de code utile que je veux que certaines classes implémentent", ou en gros "a trait". 
+On a deux mixins, CleanupMixin pour faciliter le cleanup des sprites, et un DrawableSprite car il y a quelques sprites qui utilisent un sprite list et ont beaucoup de code en commun donc cela facilite le code. 
+On a aussi rajouté *rebuild_hitbox* pour rebuild le hitbox de sprites car il y avait beaucoup de code qui se répétait.
+
+Notre switch gate system marche maintenant à l'aide de StateDrawable, une nouvelle ABC qui a le mixin de DrawableSprite et étend arcade.Sprite. C'est pour ne pas avoir du code dupliqué dans SwitchGateSystem comme draw() qui faisait la même chose dans les classes Switch et Gate.
+
+Nos classes de vecteurs étendent VecBase qui est une dataclass que ces classes Vec2 et Vec2i étendent. Cette classe dépend d'un type, sur lequel elle va faire les opérations scalaires, pour ne pas avoir une implémentation dupliquée.

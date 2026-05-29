@@ -1,9 +1,12 @@
 from __future__ import annotations # to not crash and burn, for future references, since we can't have .h files because this is python
 
+from abc import ABC, abstractmethod
 from enum import Enum, auto
 from typing import TypeAlias
 
 import arcade
+
+from mixins import DrawableSprite
 from utils import grid_to_pixels
 from textures import (
     TEXTURE_SWITCH_OFF,
@@ -27,29 +30,40 @@ class GateState(Enum):
     OPEN = auto()
 
 
-class Switch(arcade.Sprite):
-    id: str
+class StateDrawable(arcade.Sprite, DrawableSprite, ABC):
+    """Base for switch/gate entities with sprite and state."""
+
     grid_x: int
     grid_y: int
+
+    def __init__(self, x: int, y: int, scale: float) -> None:
+        self.grid_x = x
+        self.grid_y = y
+        super().__init__(self._get_texture(), scale=scale)
+        self.position = (grid_to_pixels(self.grid_x), grid_to_pixels(self.grid_y))
+        self._init_drawable()
+
+    @abstractmethod
+    def _get_texture(self) -> arcade.Texture:
+        ...
+
+    def draw(self) -> None:
+        self.texture = self._get_texture()
+        self._draw_list.draw()
+
+
+class Switch(StateDrawable):
+    id: str
     _state: SwitchState
     _impacted_gates: set[Gate]
-    _draw_list: arcade.SpriteList[arcade.Sprite]
 
     def __init__(
         self, id: str, x: int, y: int, state: SwitchState = SwitchState.OFF
     ) -> None:
         self.id = id
-        self.grid_x = x
-        self.grid_y = y
         self._state = state
-        super().__init__(
-            self._get_texture(),
-            scale=0.25,
-        )
         self._impacted_gates = set()
-        self.position = (grid_to_pixels(self.grid_x), grid_to_pixels(self.grid_y))
-        self._draw_list = arcade.SpriteList()
-        self._draw_list.append(self)
+        super().__init__(x, y, 0.25)
 
     def __hash__(self) -> int:
         return hash(self.id)
@@ -81,33 +95,21 @@ class Switch(arcade.Sprite):
             TEXTURE_SWITCH_ON if self._state == SwitchState.ON else TEXTURE_SWITCH_OFF
         )
 
-    def draw(self) -> None:
-        self.texture = self._get_texture()
-        self._draw_list.draw()
 
-
-class Gate(arcade.Sprite):
-    grid_x: int
-    grid_y: int
+class Gate(StateDrawable):
     open_if: OpenIfExpr
     sensitivity: set[str] = set()
     state: GateState = GateState.CLOSED
     _system: SwitchGateSystem
-    _draw_list: arcade.SpriteList[arcade.Sprite]
 
     def __init__(
         self, x: int, y: int, open_if: OpenIfExpr, system: SwitchGateSystem
     ) -> None:
-        self.grid_x = x
-        self.grid_y = y
         self.open_if = open_if
         self._system = system
         self.sensitivity = self._compute_sensitivity(open_if)
         self.state = self.compute_state()
-        super().__init__(self._get_texture(), scale=SCALE)
-        self.position = (grid_to_pixels(self.grid_x), grid_to_pixels(self.grid_y))
-        self._draw_list = arcade.SpriteList()
-        self._draw_list.append(self)
+        super().__init__(x, y, SCALE)
 
     def __hash__(self) -> int:
         return hash((self.grid_x, self.grid_y))
@@ -160,10 +162,6 @@ class Gate(arcade.Sprite):
     @property
     def is_closed(self) -> bool:
         return self.state == GateState.CLOSED
-
-    def draw(self) -> None:
-        self.texture = self._get_texture()
-        self._draw_list.draw()
 
 
 class SwitchGateSystem:
@@ -232,13 +230,10 @@ class SwitchGateSystem:
                 result[key] = f"{value}_{prefix}"
             elif key in ("and", "or", "not"):
                 assert isinstance(value, list)
-                result[key] = self._rewrite_open_if_list(value, prefix)
+                result[key] = [self._rewrite_open_if(item, prefix) for item in value]
             else:
                 result[key] = value
         return result
-
-    def _rewrite_open_if_list(self, items: list[OpenIfExpr], prefix: str) -> list[OpenIfExpr]:
-        return [self._rewrite_open_if(item, prefix) for item in items]
 
     def _parse_switch(self, switch_data: dict) -> Switch:
         id = switch_data["id"]

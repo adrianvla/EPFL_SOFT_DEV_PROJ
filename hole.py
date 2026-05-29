@@ -1,34 +1,25 @@
 from __future__ import annotations
 
 from collections import deque
-from typing import TYPE_CHECKING
 
 import arcade
 
 from constants import HOLE_FALL_DISTANCE
+from mixins import CleanupMixin, DrawableSprite
 from textures import TEXTURE_HOLE
 from utils import grid_to_pixels
 from vector import Vec2i
 
-if TYPE_CHECKING:
-    from gameview import GameView
 
-
-class Hole(arcade.Sprite):
+class Hole(arcade.Sprite, DrawableSprite, CleanupMixin):
     """A hole in the ground -- the player falls if they get too close."""
+
+    _cleanup_game_view_lists: tuple[str, ...] = ("holes",)
 
     def __init__(self, x: int, y: int, scale: float) -> None:
         super().__init__(TEXTURE_HOLE, scale=scale)
         self.position = (grid_to_pixels(x), grid_to_pixels(y))
-        self._draw_list: arcade.SpriteList = arcade.SpriteList()
-        self._draw_list.append(self)
-
-    def cleanup(self, game_view: "GameView") -> None:
-        if self in game_view.holes:
-            game_view.holes.remove(self)
-
-    def draw(self) -> None:
-        self._draw_list.draw()
+        self._init_drawable()
 
 
 def compute_hole_danger_zone(holes: list[Hole]) -> set[Vec2i]:

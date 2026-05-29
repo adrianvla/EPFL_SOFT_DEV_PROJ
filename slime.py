@@ -1,6 +1,7 @@
+import math
 import random
 from collections.abc import Callable
-from typing import Final, override
+from typing import Final
 
 import arcade
 import networkx as nx
@@ -18,7 +19,7 @@ from map import Map
 from player import Player
 from textures import ANIMATION_SLIME
 from utils import grid_to_pixels
-from vector import Vec2, Vec2i
+from vector import Vec2i
 
 
 class Slime(Enemy):
@@ -28,8 +29,8 @@ class Slime(Enemy):
     boundary: Final[Boundary]
     _rng: random.Random
     _map: Map
-    _path: list[Vec2]
-    _goal: Vec2 | None
+    _path: list[tuple[float, float]]
+    _goal: tuple[float, float] | None
     _last_player_cell: Vec2i | None
 
     @staticmethod
@@ -68,25 +69,25 @@ class Slime(Enemy):
         self.__pick_random_path()
 
     @property
-    def path(self) -> list[Vec2]:
+    def path(self) -> list[tuple[float, float]]:
         return self._path
 
-    def __nearest_node(self, x: float, y: float) -> Vec2:
+    def __nearest_node(self, x: float, y: float) -> tuple[float, float]:
         node_x = nearest_navmesh_coordinate(x, NAVMESH_NODES_PER_CELL)
         node_y = nearest_navmesh_coordinate(y, NAVMESH_NODES_PER_CELL)
-        node = Vec2(node_x, node_y)
+        node = (node_x, node_y)
         if node in self._map.graph:
             return node
 
         return min(
             self._map.graph.nodes,
-            key=lambda candidate: (candidate - Vec2(x, y)).length(),
+            key=lambda candidate: math.hypot(candidate[0] - x, candidate[1] - y),
         )
 
     def __path_anchor(
         self,
     ) -> tuple[
-        Vec2, list[Vec2]
+        tuple[float, float], list[tuple[float, float]]
     ]:
         if self._path and (self.center_x, self.center_y) != self.destination:
             return self._path[0], [self._path[0]]
@@ -110,7 +111,7 @@ class Slime(Enemy):
                 self._map.graph,
                 start,
                 goal,
-                heuristic=lambda a, b: (a - b).length(),
+                heuristic=lambda a, b: math.hypot(a[0] - b[0], a[1] - b[1]),
                 weight="weight",
             )
         except (
@@ -202,7 +203,7 @@ class Slime(Enemy):
 
         remaining_x = self.destination[0] - self.center_x
         remaining_y = self.destination[1] - self.center_y
-        distance = Vec2(remaining_x, remaining_y).length()
+        distance = math.hypot(remaining_x, remaining_y)
 
         adjusted_speed = SLIME_SPEED * self.speed_multiplier
 

@@ -8,22 +8,24 @@ import arcade
 
 from boundary import Boundary
 from map import Map
+from mixins import CleanupMixin, DrawableSprite
 from player import Player
+from utils import rebuild_hitbox
 
 if TYPE_CHECKING:
     from gameview import GameView
 
 
-class Enemy(arcade.TextureAnimationSprite, ABC):
+class Enemy(arcade.TextureAnimationSprite, DrawableSprite, CleanupMixin, ABC):
     """Abstract base class for all enemies."""
 
     boundary: Boundary
     speed_multiplier: float
+    _cleanup_game_view_lists: tuple[str, ...] = ("enemies",)
 
     def __init__(self, animation: arcade.TextureAnimation, scale: float) -> None:
         super().__init__(animation=animation, scale=scale)
-        self._sprite_list: arcade.SpriteList = arcade.SpriteList()
-        self._sprite_list.append(self)
+        self._init_drawable()
         self.speed_multiplier = 1.0
 
     def on_update(self, delta_time: float) -> None:
@@ -42,11 +44,7 @@ class Enemy(arcade.TextureAnimationSprite, ABC):
         Arcade does not update hitboxes automatically when a
         TextureAnimationSprite changes frame, so we do it manually.
         """
-        self.hit_box = arcade.hitbox.RotatableHitBox(
-            self.texture.hit_box_points,
-            position=self.position,
-            scale=(self.scale_x, self.scale_y),
-        )
+        rebuild_hitbox(self)
 
     def on_map_update(
         self,
@@ -62,9 +60,5 @@ class Enemy(arcade.TextureAnimationSprite, ABC):
         self.boundary.recenter(self.center_x, self.center_y)
 
     def cleanup(self, game_view: "GameView") -> None:
-        if self in game_view.enemies:
-            game_view.enemies.remove(self)
+        super().cleanup(game_view)
         game_view._unregister_enemy_chunks(self)
-
-    def draw(self) -> None:
-        self._sprite_list.draw()

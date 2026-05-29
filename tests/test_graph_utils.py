@@ -4,7 +4,6 @@ from constants import NAVMESH_NODES_PER_CELL
 from graph_utils import navmesh_positions_in_cell
 from map import GridCell, Map
 from utils import grid_to_pixels
-from vector import Vec2
 
 
 def test_build_grid_graph_places_nodes_at_cell_centers() -> None:
@@ -12,10 +11,10 @@ def test_build_grid_graph_places_nodes_at_cell_centers() -> None:
 
     graph = game_map.graph
 
-    assert Vec2(grid_to_pixels(0), grid_to_pixels(0)) in graph.nodes
-    assert Vec2(grid_to_pixels(1), grid_to_pixels(0)) in graph.nodes
-    assert Vec2(grid_to_pixels(0), grid_to_pixels(1)) in graph.nodes
-    assert Vec2(grid_to_pixels(1), grid_to_pixels(1)) in graph.nodes
+    assert (grid_to_pixels(0), grid_to_pixels(0)) in graph.nodes
+    assert (grid_to_pixels(1), grid_to_pixels(0)) in graph.nodes
+    assert (grid_to_pixels(0), grid_to_pixels(1)) in graph.nodes
+    assert (grid_to_pixels(1), grid_to_pixels(1)) in graph.nodes
     assert len(graph.nodes) == 4 * NAVMESH_NODES_PER_CELL**2
 
 
@@ -23,7 +22,7 @@ def test_build_grid_graph_connects_cardinal_and_diagonal_neighbors() -> None:
     game_map = Map(3, 3, 0, 0, [[GridCell.GRASS] * 3 for _ in range(3)])
 
     graph = game_map.graph
-    center = Vec2(grid_to_pixels(1), grid_to_pixels(1))
+    center = (grid_to_pixels(1), grid_to_pixels(1))
     step = (
         navmesh_positions_in_cell(1, NAVMESH_NODES_PER_CELL)[1]
         - navmesh_positions_in_cell(1, NAVMESH_NODES_PER_CELL)[0]
@@ -55,10 +54,10 @@ def test_build_grid_graph_skips_holes_and_walls() -> None:
     )
 
     graph = game_map.graph
-    hole = Vec2(grid_to_pixels(1), grid_to_pixels(1))
-    wall = Vec2(grid_to_pixels(2), grid_to_pixels(1))
-    left_of_hole = Vec2(grid_to_pixels(0), grid_to_pixels(1))
-    right_of_hole = Vec2(grid_to_pixels(2), grid_to_pixels(1))
+    hole = (grid_to_pixels(1), grid_to_pixels(1))
+    wall = (grid_to_pixels(2), grid_to_pixels(1))
+    left_of_hole = (grid_to_pixels(0), grid_to_pixels(1))
+    right_of_hole = (grid_to_pixels(2), grid_to_pixels(1))
 
     assert hole not in graph.nodes
     assert wall not in graph.nodes
@@ -80,9 +79,9 @@ def test_build_grid_graph_skips_gates() -> None:
     )
 
     graph = game_map.graph
-    gate = Vec2(grid_to_pixels(1), grid_to_pixels(1))
-    left_of_gate = Vec2(grid_to_pixels(0), grid_to_pixels(1))
-    right_of_gate = Vec2(grid_to_pixels(2), grid_to_pixels(1))
+    gate = (grid_to_pixels(1), grid_to_pixels(1))
+    left_of_gate = (grid_to_pixels(0), grid_to_pixels(1))
+    right_of_gate = (grid_to_pixels(2), grid_to_pixels(1))
 
     assert gate not in graph.nodes
     assert not graph.has_edge(left_of_gate, gate)
@@ -107,6 +106,6 @@ def test_build_grid_graph_skips_nodes_too_close_to_bush_centers() -> None:
     center_cell_y = navmesh_positions_in_cell(1, NAVMESH_NODES_PER_CELL)[1]
     below_cell_y = navmesh_positions_in_cell(0, NAVMESH_NODES_PER_CELL)[2]
 
-    assert Vec2(left_cell_x, center_cell_y) not in graph.nodes
-    assert Vec2(grid_to_pixels(1), below_cell_y) not in graph.nodes
-    assert Vec2(float(grid_to_pixels(0)), float(grid_to_pixels(0))) in graph.nodes
+    assert (left_cell_x, center_cell_y) not in graph.nodes
+    assert (grid_to_pixels(1), below_cell_y) not in graph.nodes
+    assert (float(grid_to_pixels(0)), float(grid_to_pixels(0))) in graph.nodes

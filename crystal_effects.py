@@ -33,6 +33,11 @@ class CrystalEffect(ABC):
         """Return the enemy speed multiplier. Defaults to 1.0 (no effect)."""
         return 1.0
 
+    @property
+    def timer(self) -> float:
+        """Return the remaining effect timer. Defaults to 0.0."""
+        return 0.0
+
 
 class RedCrystalEffect(CrystalEffect):
     """Slowdown effect: 25% speed for 10 seconds"""
@@ -50,7 +55,11 @@ class RedCrystalEffect(CrystalEffect):
     
     def get_enemy_speed_multiplier(self) -> float:
         return self._enemy_slowdown_multiplier
-    
+
+    @property
+    def timer(self) -> float:
+        return self._enemy_slowdown_duration
+
     def activate(self, game_view: "GameView", crystal_x: float, crystal_y: float) -> None:
         self._enemy_slowdown_duration = SLOW_DOWN_TIME
         self._enemy_slowdown_multiplier = 0.25
@@ -129,3 +138,12 @@ CRYSTAL_EFFECTS = {
     CrystalColor.YELLOW: YellowCrystalEffect(),
     CrystalColor.BLUE: BlueCrystalEffect(),
 }
+
+
+def create_crystal_effects() -> dict[CrystalColor, CrystalEffect]:
+    return {
+        CrystalColor.RED: RedCrystalEffect(),
+        CrystalColor.BLACK: BlackCrystalEffect(),
+        CrystalColor.YELLOW: YellowCrystalEffect(),
+        CrystalColor.BLUE: BlueCrystalEffect(),
+    }

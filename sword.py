@@ -12,6 +12,7 @@ from textures import (
     ANIMATION_SWORD_UP,
     TEXTURE_ICON_SWORD,
 )
+from utils import rebuild_hitbox
 from weapons import Weapon
 
 SWORD_ANIMATIONS: dict[Direction, arcade.TextureAnimation] = {
@@ -71,11 +72,7 @@ class Sword(Weapon):
         self._timer += delta_time
         self._sprite.update_animation(delta_time)
         # Fix bug: doesn't update the hitbox when the animation frame changes, so we rebuild it from the current texture's points.
-        self._sprite.hit_box = arcade.hitbox.RotatableHitBox(
-            self._sprite.texture.hit_box_points,
-            position=self._sprite.position,
-            scale=(self._sprite.scale_x, self._sprite.scale_y),
-        )
+        rebuild_hitbox(self._sprite)
 
         if self._timer >= SWORD_TOTAL_DURATION:
             self._active = False

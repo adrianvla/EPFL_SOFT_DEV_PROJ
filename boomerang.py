@@ -3,12 +3,13 @@ from enum import Enum, auto
 
 import arcade
 
-from constants import *
+from constants import BOOMERANG_MAX_RANGE, BOOMERANG_RETURN_THRESHOLD, BOOMERANG_SPEED, SCALE
 from crystal import Crystal
 from direction import Direction
 from enemy import Enemy
 from switch_gate_system import Switch
 from textures import ANIMATION_BOOMERANG, TEXTURE_ICON_BOOMERANG
+from utils import rebuild_hitbox
 from weapons import Weapon
 
 
@@ -76,11 +77,7 @@ class Boomerang(Weapon):
             return [], []
 
         self._sprite.update_animation(delta_time)
-        self._sprite.hit_box = arcade.hitbox.RotatableHitBox(
-            self._sprite.texture.hit_box_points,
-            position=self._sprite.position,
-            scale=(self._sprite.scale_x, self._sprite.scale_y),
-        )
+        rebuild_hitbox(self._sprite)
         killed: set[Enemy] = set()
 
         if self.state == BoomerangState.LAUNCHING:

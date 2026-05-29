@@ -6,6 +6,7 @@ from chunk import Chunk
 from constants import CHUNK_SIZE, MAP_GENERATION_SEED, MAP_GENERATION_RADIUS, TILE_SIZE, LAZY_CHUNK_PROCESSING_PER_FRAME
 from map import Map
 from switch_gate_system import SwitchGateSystem
+from utils import world_to_chunk_coord
 from vector import Vec2i
 # from profiler_helper import profile
 
@@ -32,8 +33,7 @@ class ChunkedMapManager:
             return
 
         px, py = player_position
-        player_chunk_x = int(px // (self._chunk_size * TILE_SIZE))
-        player_chunk_y = int(py // (self._chunk_size * TILE_SIZE))
+        player_chunk_x, player_chunk_y = world_to_chunk_coord(px, py)
 
         new_chunks: list[Vec2i] = []
 
@@ -51,7 +51,7 @@ class ChunkedMapManager:
             if len(new_chunks) >= LAZY_CHUNK_PROCESSING_PER_FRAME:
                 break
 
-        if new_chunks and self.on_map_update is not None:
+        if new_chunks:
             if self._current_map is None:
                 self._current_map = self.build_map()
             else:
@@ -60,22 +60,21 @@ class ChunkedMapManager:
                     self._current_map.add_chunk(chunk)
                 self._current_map.regenerate_graph()
 
-            self.on_map_update(new_chunks, None)
+            if self.on_map_update is not None:
+                self.on_map_update(new_chunks, None)
 
     def remove_chunks(self, chunks: list[Vec2i]) -> None:
         if not chunks:
             return
         for chunk_coord in chunks:
-            self._memory.pop(chunk_coord, None)
-        # self._current_map = None # we have commented this out since this results in a 3x speedup in chunk generation, so the lag spike is less
+            chunk = self._memory.pop(chunk_coord, None)
+            if chunk is not None and self._current_map is not None:
+                self._current_map.remove_chunk(chunk.chunk_x, chunk.chunk_y)
         if self.on_map_update is not None:
-            if self._current_map is None:
-                self._current_map = self.build_map()
             self.on_map_update(None, chunks)
 
     # @profile
     def build_map(self) -> Map:
-        """Build a Map from all chunks currently in memory."""
         if not self._memory:
             return Map(1, 1, 0, 0, [[GridCell.GRASS]])
 

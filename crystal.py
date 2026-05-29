@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import arcade
 from enum import Enum
-from typing import Final, TYPE_CHECKING
+from typing import Final
 import random
 
+from mixins import CleanupMixin, DrawableSprite
 from textures import ANIMATION_CRYSTAL, SOUND_CRYSTAL_COLLECT
-from utils import grid_to_pixels
-
-if TYPE_CHECKING:
-    from gameview import GameView
+from utils import grid_to_pixels, rebuild_hitbox
 
 
 class CrystalColor(Enum):
@@ -29,41 +27,33 @@ CRYSTAL_COLORS: Final[dict[CrystalColor, tuple[int, int, int]]] = {
 }
 
 
-class Crystal(arcade.TextureAnimationSprite):
+class Crystal(arcade.TextureAnimationSprite, DrawableSprite, CleanupMixin):
     """A collectible crystal item."""
+
+    _cleanup_game_view_lists: tuple[str, ...] = ("crystals",)
 
     def __init__(self, x: int, y: int, scale: float, color: CrystalColor = CrystalColor.BLUE) -> None:
         super().__init__(animation=ANIMATION_CRYSTAL, scale=scale)
         self.position = (grid_to_pixels(x), grid_to_pixels(y))
         self._crystal_color = color
         self.color = CRYSTAL_COLORS[color]
-
-        self._sprite_list: arcade.SpriteList = arcade.SpriteList()
-        self._sprite_list.append(self)
+        self._init_drawable()
         self.collected = False
 
     def on_update(self, delta_time: float = 1 / 60) -> None:
         if self.collected:
             return
         self.update_animation(delta_time)
-        self.hit_box = arcade.hitbox.RotatableHitBox(
-            self.texture.hit_box_points,
-            position=self.position,
-            scale=(self.scale_x, self.scale_y),
-        )
+        rebuild_hitbox(self)
 
     def collect(self) -> None:
         """Mark the crystal as collected and play the collection sound."""
         self.collected = True
         arcade.play_sound(SOUND_CRYSTAL_COLLECT)
 
-    def cleanup(self, game_view: "GameView") -> None:
-        if self in game_view.crystals:
-            game_view.crystals.remove(self)
-
     def draw(self) -> None:
         if not self.collected:
-            self._sprite_list.draw()
+            self._draw_list.draw()
 
 
 # Crystal : generation probabaility (per color)

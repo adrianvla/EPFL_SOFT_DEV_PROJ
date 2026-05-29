@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from itertools import product
 from typing import Final, Iterator
 
@@ -12,7 +13,7 @@ from graph_utils import navmesh_positions_in_cell
 # from profiler_helper import profile
 from switch_gate_system import SwitchGateSystem
 from utils import grid_to_pixels
-from vector import Vec2, Vec2i
+from vector import Vec2i
 import yaml
 
 
@@ -29,8 +30,9 @@ class Map: # const
     _height: int | None
     _player_start_x: int
     _player_start_y: int
-    _graph: nx.Graph[Vec2]
-    _nodes_by_index: dict[Vec2i, Vec2]
+    _graph: nx.Graph[tuple[float, float]]
+    _nodes_by_index: dict[Vec2i, tuple[float, float]]
+    _nodes_by_chunk: dict[Vec2i, set[Vec2i]]
     _pending_chunk_coords: set[Vec2i]
 
     def __init__(
@@ -64,6 +66,7 @@ class Map: # const
 
         self._graph = nx.Graph()
         self._nodes_by_index = {}
+        self._nodes_by_chunk = {}
         self._pending_chunk_coords = set()
         self.__build_graph()
 
@@ -89,6 +92,7 @@ class Map: # const
         instance._height = height
         instance._graph = nx.Graph()
         instance._nodes_by_index = {}
+        instance._nodes_by_chunk = {}
         instance._pending_chunk_coords = set()
         instance.__build_graph()
         return instance
@@ -122,7 +126,7 @@ class Map: # const
         return self._player_start_y
 
     @property
-    def graph(self) -> nx.Graph[Vec2]:
+    def graph(self) -> nx.Graph[tuple[float, float]]:
         return self._graph
 
     def add_chunk(self, chunk: Chunk) -> None:
@@ -130,6 +134,25 @@ class Map: # const
         coord = Vec2i(chunk.chunk_x, chunk.chunk_y)
         self._chunks[coord] = chunk
         self._pending_chunk_coords.add(coord)
+
+    def remove_chunk(self, chunk_x: int, chunk_y: int) -> None:
+        """Remove a chunk and its graph nodes from the map."""
+        coord = Vec2i(chunk_x, chunk_y)
+        if coord not in self._chunks:
+            return
+
+        del self._chunks[coord]
+        self._pending_chunk_coords.discard(coord)
+
+        indices = self._nodes_by_chunk.pop(coord, set())
+        nodes_to_remove: list[tuple[float, float]] = []
+        for index in indices:
+            node = self._nodes_by_index.pop(index, None)
+            if node is not None:
+                nodes_to_remove.append(node)
+
+        if nodes_to_remove:
+            self._graph.remove_nodes_from(nodes_to_remove)
 
     def regenerate_graph(self) -> None:
         """Incrementally update graph for all pending chunks."""
@@ -141,8 +164,7 @@ class Map: # const
                 chunk = self._chunks[Vec2i(chunk_x, chunk_y)]
                 for local_y in range(CHUNK_SIZE):
                     for local_x in range(CHUNK_SIZE):
-                        abs_x = chunk_x * CHUNK_SIZE + local_x
-                        abs_y = chunk_y * CHUNK_SIZE + local_y
+                        abs_x, abs_y = chunk.local_to_global(local_x, local_y)
                         yield (abs_x, abs_y, chunk.get(local_x, local_y))
 
         new_indices = self._build_nodes_for_cells(pending_cells())
@@ -173,16 +195,25 @@ class Map: # const
             for (chunk_x, chunk_y), chunk in self._chunks.items():
                 for local_y in range(CHUNK_SIZE):
                     for local_x in range(CHUNK_SIZE):
-                        abs_x = chunk_x * CHUNK_SIZE + local_x
-                        abs_y = chunk_y * CHUNK_SIZE + local_y
+                        abs_x, abs_y = chunk.local_to_global(local_x, local_y)
                         yield (abs_x, abs_y, chunk.get(local_x, local_y))
 
     def can_go_here(self, x: int, y: int) -> bool:
-        try:
-            cell = self.get(x, y)
-        except IndexError:
+        cell = self._get_cell_fast(x, y)
+        if cell is None:
             return False
         return cell not in (GridCell.HOLE, GridCell.BUSH, GridCell.GATE)
+
+    def _get_cell_fast(self, x: int, y: int) -> GridCell | None:
+        if self._width is not None and self._height is not None:
+            if x < 0 or x >= self._width or y < 0 or y >= self._height:
+                return None
+        chunk_x = x // CHUNK_SIZE
+        chunk_y = y // CHUNK_SIZE
+        chunk = self._chunks.get(Vec2i(chunk_x, chunk_y))
+        if chunk is None:
+            return None
+        return chunk.get(x % CHUNK_SIZE, y % CHUNK_SIZE)
 
     def __cell_navmesh_positions(self, grid_coordinate: int) -> list[float]:
         return navmesh_positions_in_cell(grid_coordinate, NAVMESH_NODES_PER_CELL)
@@ -192,33 +223,36 @@ class Map: # const
         cells: Iterator[tuple[int, int, GridCell]],
     ) -> set[Vec2i]:
         new_indices: set[Vec2i] = set()
+        chunk_nodes: dict[Vec2i, set[Vec2i]] = {}
 
         for x, y, cell in cells:
-            if not self.can_go_here(x, y):
+            if cell in (GridCell.HOLE, GridCell.BUSH, GridCell.GATE):
                 continue
+
+            chunk_x = x // CHUNK_SIZE
+            chunk_y = y // CHUNK_SIZE
+            chunk_coord = Vec2i(chunk_x, chunk_y)
 
             x_positions = self.__cell_navmesh_positions(x)
             y_positions = self.__cell_navmesh_positions(y)
 
-            nearby_bushes = []
+            nearby_bushes: list[tuple[float, float]] = []
             for dy in (-1, 0, 1):
                 for dx in (-1, 0, 1):
                     bx, by = x + dx, y + dy
-                    try:
-                        if self.get(bx, by) == GridCell.BUSH:
-                            nearby_bushes.append(
-                                Vec2(grid_to_pixels(bx), grid_to_pixels(by))
-                            )
-                    except IndexError:
-                        pass
+                    neighbor_cell = self._get_cell_fast(bx, by)
+                    if neighbor_cell == GridCell.BUSH:
+                        nearby_bushes.append(
+                            (grid_to_pixels(bx), grid_to_pixels(by))
+                        )
 
             for local_x, node_x in enumerate(x_positions):
                 for local_y, node_y in enumerate(y_positions):
-                    node_vec = Vec2(node_x, node_y)
+                    node_vec = (node_x, node_y)
                     if any(
-                        (node_vec - bush_vec).length()
+                        math.hypot(node_x - bush_x, node_y - bush_y)
                         < MAP_GRAPH_BAD_BUSH_RADIUS
-                        for bush_vec in nearby_bushes
+                        for bush_x, bush_y in nearby_bushes
                     ):
                         continue
 
@@ -232,6 +266,14 @@ class Map: # const
                     self._graph.add_node(node_vec)
                     self._nodes_by_index[index] = node_vec
                     new_indices.add(index)
+                    if chunk_coord not in chunk_nodes:
+                        chunk_nodes[chunk_coord] = set()
+                    chunk_nodes[chunk_coord].add(index)
+
+        for chunk_coord, indices in chunk_nodes.items():
+            if chunk_coord not in self._nodes_by_chunk:
+                self._nodes_by_chunk[chunk_coord] = set()
+            self._nodes_by_chunk[chunk_coord].update(indices)
 
         return new_indices
 
@@ -241,6 +283,7 @@ class Map: # const
         *,
         skip_dedup: bool = False,
     ) -> None:
+        edges: list[tuple[tuple[float, float], tuple[float, float], dict[str, float]]] = []
         for index in indices:
             node_vec = self._nodes_by_index[index]
             for dx, dy in product((-1, 0, 1), repeat=2):
@@ -254,16 +297,20 @@ class Map: # const
                 if not skip_dedup and neighbor_index < index:
                     continue
 
-                self._graph.add_edge(
-                    node_vec,
-                    neighbor_vec,
-                    weight=(neighbor_vec - node_vec).length(),
+                edges.append(
+                    (
+                        node_vec,
+                        neighbor_vec,
+                        {"weight": math.hypot(neighbor_vec[0] - node_vec[0], neighbor_vec[1] - node_vec[1])},
+                    )
                 )
+        self._graph.add_edges_from(edges)
 
     # @profile
-    def __build_graph(self) -> nx.Graph[Vec2]:
+    def __build_graph(self) -> nx.Graph[tuple[float, float]]:
         self._graph.clear()
         self._nodes_by_index.clear()
+        self._nodes_by_chunk.clear()
 
         new_indices = self._build_nodes_for_cells(self.items())
         self._build_edges_for_indices(

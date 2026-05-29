@@ -19,7 +19,7 @@ from textures import (
     ANIMATION_PHANTOM_RUN_LEFT,
     ANIMATION_PHANTOM_RUN_RIGHT,
 )
-from utils import grid_to_pixels
+from utils import grid_to_pixels, rebuild_hitbox
 
 IDLE_ANIMATIONS: dict[Direction, arcade.TextureAnimation] = {
     Direction.SUD: ANIMATION_PLAYER_IDLE_DOWN,
@@ -87,11 +87,7 @@ class Player:
         # changes). Full bounding box is ±8 (16px texture); ±7 → 28px game-space,
         # giving 2px clearance on each side of a 32px (1-tile) gap.
         h = ORIG_TILE_SIZE / 2 - 1  # 7.0 in texture space → 14px → 28px at SCALE=2
-        self.sprite.hit_box = arcade.hitbox.RotatableHitBox(
-            [(-h, -h), (h, -h), (h, h), (-h, h)],
-            position=self.sprite.position,
-            scale=(self.sprite.scale_x, self.sprite.scale_y),
-        )
+        rebuild_hitbox(self.sprite, [(-h, -h), (h, -h), (h, h), (-h, h)])
 
     def _update_facing(self) -> None:
         if Direction.SUD in self.pressed_directions:
@@ -178,22 +174,6 @@ class Player:
             )
             self.sprite.change_x *= factor
             self.sprite.change_y *= factor
-
-    @property  # Convenience to get the sprite's velocity.
-    def change_x(self) -> float:
-        return self.sprite.change_x
-
-    @property
-    def change_y(self) -> float:
-        return self.sprite.change_y
-
-    @change_x.setter  # Convenience to modify the sprite's velocity.
-    def change_x(self, value: float) -> None:
-        self.sprite.change_x = value
-
-    @change_y.setter
-    def change_y(self, value: float) -> None:
-        self.sprite.change_y = value
 
     def draw(self) -> None:
         self.sprite_list.draw()

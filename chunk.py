@@ -24,6 +24,9 @@ class Chunk:
     def chunk_y(self) -> int:
         return self._chunk_y
 
+    def local_to_global(self, local_x: int, local_y: int) -> tuple[int, int]:
+        return self._chunk_x * CHUNK_SIZE + local_x, self._chunk_y * CHUNK_SIZE + local_y
+
     def get(self, local_x: int, local_y: int) -> GridCell:
         if local_x < 0 or local_x >= CHUNK_SIZE or local_y < 0 or local_y >= CHUNK_SIZE:
             raise IndexError(
